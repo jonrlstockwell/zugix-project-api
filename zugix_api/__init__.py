@@ -1,0 +1,27 @@
+from dotenv import load_dotenv
+from flask import Flask
+
+load_dotenv()
+
+from zugix_api.config import config
+from zugix_api.extensions import db, migrate
+
+
+def create_app(config_name="development"):
+    app = Flask(__name__)
+
+    config_name = config_name or "development"
+
+    if config_name not in config:
+        raise ValueError(f"Unknown configuration: {config_name}")
+
+    app.config.from_object(config[config_name])
+
+    db.init_app(app)
+    migrate.init_app(app, db)
+
+    from zugix_api.main import main_bp
+
+    app.register_blueprint(main_bp)
+
+    return app
