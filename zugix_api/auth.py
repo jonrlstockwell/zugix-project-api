@@ -88,6 +88,13 @@ def require_auth(view):
             if not 1 <= user_id <= 2**63 - 1:
                 raise ValueError("Invalid user ID")
 
+        except jwt.ExpiredSignatureError:
+            return error_response(
+                "token_expired",
+                "Access token has expired. Please log in again.",
+                401
+            )
+
         except (
             jwt.InvalidTokenError,
             ValueError,
@@ -95,8 +102,8 @@ def require_auth(view):
             OverflowError
         ):
             return error_response(
-                "unauthorized",
-                "A valid access token is required.",
+                "invalid_token",
+                "Access token is invalid.",
                 401
             )
 
@@ -105,6 +112,7 @@ def require_auth(view):
         return view(*args, **kwargs)
 
     return wrapped
+
 
 
 @auth_bp.route("/register", methods=["POST"])

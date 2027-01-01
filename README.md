@@ -434,19 +434,82 @@ header.
 
 | Error Code | HTTP Status | Description |
 | --- | --- | --- |
-| unauthorized | 401 | Missing or invalid access token, or user does not exist |
+| unauthorized | 401 | Missing or incorrect authorization header, or user does not exist |
+| invalid_token | 401 | Invalid JWT signature, format, or claims |
+| token_expired | 401 | Access token has expired and the user must log in again |
 | configuration_error | 500 | Authentication configuration is unavailable |
 
-Example unauthorized response:
+## Token Expiry and Rejection
+
+Access tokens expire 30 minutes after issuance.
+
+The authentication decorator distinguishes expired
+tokens from other invalid tokens while maintaining
+a consistent JSON error structure.
+
+### Expired Token Response
+
+HTTP status: `401 Unauthorized`
 
 ```json
 {
   "error": {
-    "code": "unauthorized",
-    "message": "A valid access token is required."
+    "code": "token_expired",
+    "message": "Access token has expired. Please log in again."
   }
 }
 ```
+
+### Invalid Token Response
+
+HTTP status: `401 Unauthorized`
+
+```json
+{
+  "error": {
+    "code": "invalid_token",
+    "message": "Access token is invalid."
+  }
+}
+```
+
+The decorator catches ExpiredSignatureError before
+InvalidTokenError so expired tokens receive a
+specific authentication error.
+
+### Stateless Authentication
+
+Token expiration limits the amount of time that a
+captured or stolen access token can be reused.
+
+The API does not currently maintain a token
+revocation list or server-side session state.
+
+Removing a token from a client does not immediately
+invalidate other copies of that token.
+
+Immediate token revocation would require additional
+server-side mechanisms or signing key rotation.
+
+### Expiration Verification
+
+Token expiration was manually tested by temporarily
+reducing the token lifetime to one minute.
+
+The same token successfully accessed the protected
+profile endpoint before expiration and was rejected
+after waiting 75 seconds.
+
+The standard 30-minute configuration was restored
+following the experiment.
+
+| Test | Expected Result | Observed Result |
+| --- | --- | --- |
+| Fresh token | 200 OK | 200 OK |
+| Tampered token | 401 invalid_token | 401 invalid_token |
+| Expired token | 401 token_expired | 401 token_expired |
+| Missing token | 401 unauthorized | 401 unauthorized |
+| Public health endpoint | 200 OK | 200 OK |
 
 ## Planned API Endpoints
 
@@ -550,6 +613,8 @@ cache files, and database files are excluded from Git.
 - [x] JWT request verification
 - [x] Reusable authentication decorator
 - [x] Protected user profile endpoint
+- [x] Expired token rejection
+- [x] Distinct authentication failure responses
 - [ ] Project database model
 - [ ] Project CRUD endpoints
 - [ ] Resource ownership enforcement
