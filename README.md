@@ -853,6 +853,53 @@ The demotion test confirmed that administrator access is
 determined from the current database role rather than
 an outdated JWT role claim.
 
+### Authentication and Authorization Audit
+
+All protected routes were manually audited to verify
+consistent authentication and authorization behavior.
+
+The audit was performed using missing tokens, tampered
+tokens, and a valid regular-user access token.
+
+| Endpoint | Missing Token | Invalid Token | Valid Regular User Token |
+| --- | --- | --- | --- |
+| GET /auth/profile | 401 unauthorized | 401 invalid_token | 200 OK |
+| PATCH /auth/profile | 401 unauthorized | 401 invalid_token | 200 OK |
+| GET /admin/ping | 401 unauthorized | 401 invalid_token | 403 forbidden |
+
+The valid PATCH request used the user's existing email
+address, confirming that an unchanged profile update
+returns 200 without modifying account data.
+
+The public health endpoint continued to return 200 OK.
+
+### HTTP 401 vs 403
+
+401 Unauthorized indicates that the API cannot establish
+a valid authenticated identity.
+
+Examples include:
+
+- Missing Authorization header
+- Invalid or tampered JWT
+- Expired JWT
+- Token referencing a nonexistent user
+
+403 Forbidden indicates that the API has established
+the caller's identity but the caller does not have
+permission to perform the requested operation.
+
+An example is a regular user attempting to access
+the administrator-only endpoint.
+
+Both authentication and authorization failures use the
+same nested JSON error structure, with distinct error
+codes and messages.
+
+All nine protected-route audit cases returned the
+expected HTTP status and response body.
+
+
 ### Password Hash Demonstration
 
 A local demonstration script is included to verify password
@@ -923,6 +970,7 @@ are excluded from Git.
 - [x] Administrator blueprint and protected endpoint
 - [x] Administrator authorization verification
 - [x] Administrator demotion verification
+- [x] Authentication and authorization status-code audit
 - [ ] Project database model
 - [ ] Project CRUD endpoints
 - [ ] Resource ownership enforcement
