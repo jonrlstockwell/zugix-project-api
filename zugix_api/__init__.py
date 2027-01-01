@@ -17,11 +17,17 @@ def create_app(config_name="development"):
 
     app.config.from_object(config[config_name])
 
+    from zugix_api.models import User
+
     db.init_app(app)
     migrate.init_app(app, db)
 
     from zugix_api.main import main_bp
+    from zugix_api.auth import auth_bp
+    from zugix_api.admin import admin_bp
 
     app.register_blueprint(main_bp)
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_bp)
 
     return app
