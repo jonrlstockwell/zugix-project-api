@@ -1,8 +1,9 @@
 import re
 from datetime import datetime, timedelta, timezone
+from functools import wraps
 
 import jwt
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import (
     check_password_hash,
@@ -31,6 +32,79 @@ def find_user_by_email(email):
     return db.session.scalar(
         db.select(User).where(User.email == email)
     )
+
+
+def require_auth(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        parts = request.headers.get(
+            "Authorization", ""
+        ).split()
+
+        if len(parts) != 2 or parts[0].lower() != "bearer":
+            return error_response(
+                "unauthorized",
+                "A valid access token is required.",
+                401
+            )
+
+        secret = current_app.config["JWT_SECRET"]
+
+        if (
+            not isinstance(secret, str)
+            or len(secret.encode("utf-8")) < 32
+            or secret == "your-jwt-secret-here"
+        ):
+            return error_response(
+                "configuration_error",
+                "Authentication is temporarily unavailable.",
+                500
+            )
+
+        try:
+            payload = jwt.decode(
+                parts[1],
+                secret,
+                algorithms=[
+                    current_app.config["JWT_ALGORITHM"]
+                ],
+                options={
+                    "require": ["sub", "exp"]
+                }
+            )
+
+            subject = payload["sub"]
+
+            if (
+                not isinstance(subject, str)
+                or not subject.isascii()
+                or not subject.isdecimal()
+                or len(subject) > 19
+            ):
+                raise ValueError("Invalid subject")
+
+            user_id = int(subject)
+
+            if not 1 <= user_id <= 2**63 - 1:
+                raise ValueError("Invalid user ID")
+
+        except (
+            jwt.InvalidTokenError,
+            ValueError,
+            TypeError,
+            OverflowError
+        ):
+            return error_response(
+                "unauthorized",
+                "A valid access token is required.",
+                401
+            )
+
+        g.current_user_id = user_id
+
+        return view(*args, **kwargs)
+
+    return wrapped
 
 
 @auth_bp.route("/register", methods=["POST"])
@@ -182,6 +256,29 @@ def login():
     )
 
     response = jsonify({"token": token})
+    response.headers["Cache-Control"] = "no-store"
+
+    return response, 200
+
+
+@auth_bp.route("/profile", methods=["GET"])
+@require_auth
+def profile():
+    user = db.session.get(User, g.current_user_id)
+
+    if user is None:
+        return error_response(
+            "unauthorized",
+            "A valid access token is required.",
+            401
+        )
+
+    response = jsonify({
+        "id": user.id,
+        "email": user.email,
+        "created_at": user.created_at.isoformat()
+    })
+
     response.headers["Cache-Control"] = "no-store"
 
     return response, 200

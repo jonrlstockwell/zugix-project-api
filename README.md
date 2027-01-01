@@ -26,10 +26,13 @@ Implemented features:
 - User login
 - Signed JWT access token issuance
 - JWT expiration configuration
+- JWT signature and expiration verification
+- Reusable authentication decorator
+- Protected user profile endpoint
 - Consistent authentication error responses
 
-Protected endpoints, resource ownership enforcement,
-and project CRUD operations are planned for upcoming
+Project models, resource ownership enforcement, and
+project CRUD operations are planned for upcoming
 development stages.
 
 ## Technology Stack
@@ -120,7 +123,7 @@ configuration template.
 | Variable | Description | Example |
 | --- | --- | --- |
 | DATABASE_URL | Database connection URI | sqlite:///dev.db |
-| JWT_SECRET | Secret key used to sign JWT access tokens | your-jwt-secret-here |
+| JWT_SECRET | Secret key used to sign and verify JWT access tokens | your-jwt-secret-here |
 
 If DATABASE_URL is not supplied, development mode
 falls back to a local SQLite database.
@@ -210,6 +213,7 @@ Password hashes are never included in API responses.
 | GET | /health | Check API availability | Public | 200 | |
 | POST | /auth/register | Register a new user | Public | 201 | 400 |
 | POST | /auth/login | Authenticate a user and issue a JWT | Public | 200 | 400, 401, 500 |
+| GET | /auth/profile | Retrieve the current user's profile | Authenticated | 200 | 401, 500 |
 
 ## Health Check
 
@@ -241,7 +245,7 @@ Request body:
 
 ```json
 {
-  "email": "dev1@example.com",
+  "email": "developer@example.com",
   "password": "ExamplePassword123!"
 }
 ```
@@ -264,7 +268,7 @@ Example response:
 ```json
 {
   "id": 1,
-  "email": "dev1@example.com",
+  "email": "developer@example.com",
   "created_at": "2027-01-01T18:56:49"
 }
 ```
@@ -292,7 +296,7 @@ Request body:
 
 ```json
 {
-  "email": "dev1@example.com",
+  "email": "developer@example.com",
   "password": "ExamplePassword123!"
 }
 ```
@@ -322,9 +326,6 @@ after issuance.
 The JWT signing secret is loaded from environment
 configuration.
 
-JWT request verification and protected routes will
-be implemented in a future development stage.
-
 ### Login Errors
 
 | Error Code | HTTP Status | Description |
@@ -349,11 +350,108 @@ Example error response:
 }
 ```
 
+## Route Protection
+
+The `require_auth` decorator is defined in
+`zugix_api/auth.py`.
+
+Protected routes require an Authorization header
+containing a valid Bearer access token.
+
+```http
+Authorization: Bearer [SIGNED_JWT]
+```
+
+The decorator performs the following checks before
+allowing the protected route to execute:
+
+1. Reads the Authorization header.
+2. Validates the Bearer authentication scheme.
+3. Verifies the JWT signature using the configured
+   secret and algorithm.
+4. Requires the sub and exp claims.
+5. Verifies the token has not expired.
+6. Validates and converts the subject to an integer
+   user ID.
+7. Stores the authenticated user ID in
+   `g.current_user_id`.
+
+Missing, malformed, expired, or invalid tokens
+receive a 401 Unauthorized response.
+
+The protected route is not executed when token
+authentication fails.
+
+The decorator uses Flask's request-local context
+to make the authenticated identity available to
+the protected view.
+
+Resource ownership authorization will be implemented
+separately when the project endpoints are created.
+
+## User Profile
+
+### GET /auth/profile
+
+Returns the currently authenticated user's profile.
+
+Authentication is required.
+
+The endpoint uses the verified JWT subject to retrieve
+the User record from the database.
+
+If the identified user does not exist, the API returns
+401 Unauthorized.
+
+### Example Request
+
+Obtain an access token from `POST /auth/login` and
+store it in a local PowerShell variable named `$token`.
+
+```powershell
+curl.exe -i http://127.0.0.1:5000/auth/profile -H "Authorization: Bearer $token"
+```
+
+Success response: `200 OK`
+
+```json
+{
+  "id": 1,
+  "email": "developer@example.com",
+  "created_at": "2027-01-01T18:56:49"
+}
+```
+
+The endpoint returns only the user's ID, email
+address, and creation timestamp.
+
+Passwords and password hashes are never returned.
+
+The response includes a `Cache-Control: no-store`
+header.
+
+### Profile Errors
+
+| Error Code | HTTP Status | Description |
+| --- | --- | --- |
+| unauthorized | 401 | Missing or invalid access token, or user does not exist |
+| configuration_error | 500 | Authentication configuration is unavailable |
+
+Example unauthorized response:
+
+```json
+{
+  "error": {
+    "code": "unauthorized",
+    "message": "A valid access token is required."
+  }
+}
+```
+
 ## Planned API Endpoints
 
 | Method | Path | Purpose | Access | Success | Errors |
 | --- | --- | --- | --- | --- | --- |
-| GET | /auth/profile | Retrieve current user profile | Authenticated | 200 | 401 |
 | POST | /projects | Create a project | Authenticated | 201 | 400, 401 |
 | GET | /projects | List current user's projects | Authenticated | 200 | 401 |
 | GET | /projects/{id} | Retrieve an owned project | Owner only | 200 | 401, 404 |
@@ -378,7 +476,24 @@ The following behaviors have been manually verified:
 - Successful login returns 200 OK and a JWT.
 - Incorrect passwords return 401 Unauthorized.
 - Unknown email addresses return 401 Unauthorized.
-- JWT signatures and expiration claims are verified.
+- JWT signatures and expiration claims are verified
+  during token decoding.
+- Missing authorization headers return 401.
+- Tampered JWT signatures return 401.
+- Incorrect authorization schemes return 401.
+- Valid JWTs allow access to the protected profile.
+- Profile responses exclude sensitive password data.
+- Public endpoints remain accessible without a token.
+
+### Protected Route Verification
+
+| Test | Expected Status | Observed Status |
+| --- | --- | --- |
+| Profile without token | 401 | 401 |
+| Profile with tampered token | 401 | 401 |
+| Profile with valid token | 200 | 200 |
+| Profile with incorrect authorization scheme | 401 | 401 |
+| Public health endpoint | 200 | 200 |
 
 ### Password Hash Demonstration
 
@@ -432,8 +547,9 @@ cache files, and database files are excluded from Git.
 - [x] Password hashing and verification
 - [x] User login
 - [x] JWT issuance
-- [ ] JWT request verification
-- [ ] Protected user profile endpoint
+- [x] JWT request verification
+- [x] Reusable authentication decorator
+- [x] Protected user profile endpoint
 - [ ] Project database model
 - [ ] Project CRUD endpoints
 - [ ] Resource ownership enforcement
