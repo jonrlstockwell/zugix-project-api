@@ -252,7 +252,7 @@ def login():
 
     payload = {
         "sub": str(user.id),
-        "role": "user",
+        "role": user.role,
         "exp": expires_at
     }
 

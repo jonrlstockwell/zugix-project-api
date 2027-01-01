@@ -32,6 +32,12 @@ Implemented features:
 - Protected user profile updates
 - Editable field allowlisting
 - User account isolation
+- Persistent user roles
+- Role-based access control
+- Administrator-only endpoint
+- Database-backed authorization
+- Immediate administrator authorization removal through
+  database role changes
 
 Project models, project ownership enforcement, and project
 CRUD operations are planned for upcoming development stages.
@@ -186,14 +192,22 @@ python -m flask --app zugix_api db current
 
 ### Current Migration Status
 
-The initial migration creates the users table.
+| Revision | Description |
+| --- | --- |
+| 3593eebdefea | Create users table |
+| 3acd7d873627 | Add non-null user role with default user |
 
-Initial revision: `3593eebdefea`
+Current migration revision: `3acd7d873627`
 
 Development database: `instance/dev.db`
 
-The initial migration has been successfully applied and
-verified against the local SQLite database.
+Both migrations have been applied successfully.
+
+The role migration preserved existing user records and
+assigned the default user role to all existing accounts.
+
+Local database files and database backups are excluded
+from version control.
 
 ## Database Models
 
@@ -209,10 +223,14 @@ Table name: `users`
 | email | String(254) | Required, unique |
 | password_hash | String(255) | Required |
 | created_at | DateTime | Required, database-generated timestamp |
+| role | String(20) | Required, defaults to user |
 
 Passwords are stored as hashes rather than plaintext.
 
 Password hashes are never included in API responses.
+
+The user role is stored persistently in the database.
+New accounts receive the standard user role by default.
 
 ## Implemented API Endpoints
 
@@ -223,6 +241,7 @@ Password hashes are never included in API responses.
 | POST | /auth/login | Authenticate a user and issue a JWT | Public | 200 | 400, 401, 500 |
 | GET | /auth/profile | Retrieve the current user's profile | Authenticated | 200 | 401, 500 |
 | PATCH | /auth/profile | Update the current user's profile | Authenticated | 200 | 400, 401, 500 |
+| GET | /admin/ping | Verify administrator access | Admin only | 200 | 401, 403, 500 |
 
 ## Health Check
 
@@ -269,6 +288,8 @@ Request body:
 - Passwords cannot contain only whitespace.
 - Duplicate email addresses are rejected.
 - Passwords are hashed before database storage.
+- New accounts receive the standard user role.
+- Client-supplied roles cannot grant administrator privileges.
 
 Success response: `201 Created`
 
@@ -324,7 +345,7 @@ to discourage caching of access tokens.
 | Claim | Description |
 | --- | --- |
 | sub | Authenticated user's ID represented as a string |
-| role | User role, currently set to user |
+| role | User role retrieved from the database at login |
 | exp | Token expiration timestamp |
 
 Tokens are signed using HS256 and expire 30 minutes
@@ -332,6 +353,11 @@ after issuance.
 
 The JWT signing secret is loaded from environment
 configuration.
+
+The JWT role claim represents the user's role at the time
+the token was issued. Administrator authorization uses
+the user's current database role rather than trusting
+an older token claim.
 
 ### Login Errors
 
@@ -445,6 +471,13 @@ invalidate other copies of that token.
 Immediate token revocation would require additional
 server-side mechanisms or signing key rotation.
 
+Removing a user's administrator role immediately prevents
+access to administrator-only endpoints because those
+endpoints authorize against the current database role.
+
+This removes administrator privileges but does not revoke
+the access token itself.
+
 ## User Profile
 
 ### GET /auth/profile
@@ -533,15 +566,16 @@ Success response: `200 OK`
 
 ### Profile Field Permissions
 
-| Field | Readable | Editable |
+| Field | Readable through profile API | Editable |
 | --- | --- | --- |
 | id | Yes | No |
 | email | Yes | Yes |
 | created_at | Yes | No |
 | password_hash | No | No |
+| role | No | No |
 
-Other fields, including role, cannot be modified
-through the profile endpoint.
+Other fields cannot be modified through the profile
+endpoint.
 
 ### Profile Ownership
 
@@ -581,6 +615,130 @@ Example validation error:
   }
 }
 ```
+
+## Roles and Administrator Access
+
+The User model includes a non-null role column with
+a default value of `user`.
+
+The current authorization design recognizes two roles:
+
+| Role | Description |
+| --- | --- |
+| user | Standard authenticated developer |
+| admin | User with administrator privileges |
+
+New users receive the standard user role automatically.
+
+Public registration and profile endpoints do not permit
+clients to assign administrator privileges.
+
+JWT access tokens include the user's database role at
+the time of login.
+
+Administrator authorization checks the current database
+role rather than relying solely on the JWT role claim.
+
+### GET /admin/ping
+
+Verifies administrator-only access.
+
+This endpoint is defined in `zugix_api/admin.py` and
+registered through the admin blueprint.
+
+Authentication is performed by the `require_auth`
+decorator before the administrator role is checked.
+
+The view loads the current user from the database using
+`g.current_user_id`.
+
+Example request:
+
+```powershell
+curl.exe -i http://127.0.0.1:5000/admin/ping -H "Authorization: Bearer $token"
+```
+
+Success response: `200 OK`
+
+```json
+{
+  "status": "ok",
+  "role": "admin"
+}
+```
+
+### Administrator Access Rules
+
+- Missing or invalid authentication returns 401.
+- An authenticated regular user receives 403.
+- An authenticated administrator receives 200.
+- Missing user records return 401.
+- Client-supplied role values cannot override permissions.
+- Administrator access is determined using current
+  database information.
+
+### Authorization Errors
+
+| Error Code | HTTP Status | Description |
+| --- | --- | --- |
+| unauthorized | 401 | Missing authorization or user does not exist |
+| invalid_token | 401 | Invalid JWT |
+| token_expired | 401 | Expired JWT |
+| forbidden | 403 | Authenticated user does not have the admin role |
+| configuration_error | 500 | Authentication configuration is unavailable |
+
+Example forbidden response:
+
+```json
+{
+  "error": {
+    "code": "forbidden",
+    "message": "Administrator access is required."
+  }
+}
+```
+
+### Administrator Provisioning
+
+Administrator privileges are assigned through trusted,
+private administrative operations.
+
+For local development, a disposable test user can be
+promoted from an application context by updating the
+User record and committing the transaction.
+
+After confirming the local development database and
+selecting the intended test user:
+
+```python
+user.role = "admin"
+db.session.commit()
+```
+
+No public administrator promotion endpoint is provided.
+
+Administrator privileges can be removed through the same
+trusted development workflow:
+
+```python
+user.role = "user"
+db.session.commit()
+```
+
+### Authentication and Authorization
+
+Authentication verifies the caller's identity.
+
+Authorization determines what that authenticated caller
+is permitted to access.
+
+Administrator checks use the current database role so
+that removing administrator privileges prevents access
+even if an earlier JWT contains the admin claim.
+
+Administrator status does not automatically grant access
+to another user's profile or future project resources.
+Those permissions require separate authorization rules.
 
 ## Planned API Endpoints
 
@@ -666,6 +824,35 @@ were unsuccessful.
 | Update without authentication | 401 unauthorized |
 | Final independent profile reads | Both profiles unchanged by unauthorized attempts |
 
+### Role-Based Access Verification
+
+The role migration was applied to the existing development
+database. All three existing users were preserved and
+assigned the default user role.
+
+A disposable development user was temporarily promoted
+to administrator through a private application context.
+
+| Test | Observed Result |
+| --- | --- |
+| Existing users receive default role | Passed |
+| Existing user records preserved | 3 of 3 |
+| Regular user JWT contains user role | Passed |
+| Administrator JWT contains admin role | Passed |
+| Admin endpoint without authentication | 401 Unauthorized |
+| Admin endpoint with regular user | 403 Forbidden |
+| Admin endpoint with administrator | 200 OK |
+| Attempted role change through profile | 400 invalid_fields |
+| Regular user profile access | 200 OK |
+| Public health endpoint | 200 OK |
+| Remove administrator role from test user | Passed |
+| Reuse administrator JWT after demotion | 403 Forbidden |
+| All existing test users restored to regular roles | Passed |
+
+The demotion test confirmed that administrator access is
+determined from the current database role rather than
+an outdated JWT role claim.
+
 ### Password Hash Demonstration
 
 A local demonstration script is included to verify password
@@ -684,6 +871,8 @@ placing passwords in source code.
 zugix-project-api/
 ├── migrations/
 │   ├── versions/
+│   │   ├── 3593eebdefea_create_users_table.py
+│   │   └── 3acd7d873627_add_user_role.py
 │   ├── alembic.ini
 │   ├── env.py
 │   ├── README
@@ -692,6 +881,7 @@ zugix-project-api/
 │   └── check_password_hash_demo.py
 ├── zugix_api/
 │   ├── __init__.py
+│   ├── admin.py
 │   ├── auth.py
 │   ├── config.py
 │   ├── extensions.py
@@ -704,7 +894,8 @@ zugix-project-api/
 ```
 
 Local environment files, virtual environments, Python
-cache files, and database files are excluded from Git.
+cache files, database files, and local database backups
+are excluded from Git.
 
 ## Development Roadmap
 
@@ -726,6 +917,12 @@ cache files, and database files are excluded from Git.
 - [x] Protected profile update endpoint
 - [x] Profile field allowlisting
 - [x] Two-account isolation verification
+- [x] User role database migration
+- [x] Database-backed JWT role issuance
+- [x] Role-based access control
+- [x] Administrator blueprint and protected endpoint
+- [x] Administrator authorization verification
+- [x] Administrator demotion verification
 - [ ] Project database model
 - [ ] Project CRUD endpoints
 - [ ] Resource ownership enforcement
@@ -742,6 +939,7 @@ implementation scope:
 - Token revocation
 - Authentication rate limiting
 - Security event auditing
+- Formal administrator management workflow
 - Production HTTPS and server configuration
 
 ## Author
