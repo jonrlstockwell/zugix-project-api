@@ -1,59 +1,74 @@
 # Zugix Project API
 
 A RESTful backend API built with Flask, designed to allow
-software developers to securely manage their own projects.
+software developers to manage their own portfolio projects.
 
 This project is being developed as part of the BE106
 backend development capstone and as a professional
 portfolio project for Zugix.
 
+## Project Overview
+
+The Zugix Project API will allow authenticated software
+developers to create, view, update, and delete their own
+portfolio projects.
+
+Each project will belong to a single authenticated user.
+Users will only be permitted to access and modify the
+projects they own.
+
+The initial version focuses on authentication, authorization,
+resource ownership, CRUD operations, data validation,
+persistent storage, and application testing.
+
+Advanced features such as collaboration, shared projects,
+and project milestones are deferred to future versions.
+
 ## Project Status
 
 Currently in development.
 
-Implemented features:
+### Implemented Features
 
 - Flask application factory
 - Environment-based configuration
 - SQLAlchemy database integration
-- Flask-Migrate database migrations
-- Health check endpoint
-- User database model
+- Flask-Migrate and Alembic migrations
+- Public health endpoint
+- User model
 - User registration
-- Input validation
-- Secure password hashing
-- Duplicate email prevention
+- Email and password validation
+- One-way password hashing
 - User login
-- Signed JWT access token issuance
-- JWT signature and expiration verification
+- Signed JWT access tokens
+- JWT expiration handling
 - Reusable authentication decorator
-- Distinct authentication error responses
-- Protected user profile retrieval
-- Protected user profile updates
-- Editable field allowlisting
-- User account isolation
-- Persistent user roles
-- Role-based access control
-- Administrator-only endpoint
-- Database-backed authorization
-- Immediate administrator authorization removal through
-  database role changes
+- Protected user profile endpoint
+- Protected profile updates
+- User and administrator roles
+- Database-backed administrator authorization
+- Account isolation
+- Consistent HTTP 401 and 403 responses
+- Manual authentication security verification
 
-Project models, project ownership enforcement, and project
-CRUD operations are planned for upcoming development stages.
+Project resource management will be implemented in
+upcoming development stages.
 
 ## Technology Stack
 
-- Python 3.13
-- Flask
-- Flask-SQLAlchemy
-- Flask-Migrate
-- Alembic
-- SQLite
-- python-dotenv
-- Werkzeug
-- PyJWT
-- Git and GitHub
+| Technology | Purpose |
+| --- | --- |
+| Python 3.13 | Backend programming language |
+| Flask | Web framework |
+| Flask-SQLAlchemy | Database ORM |
+| SQLite | Local development database |
+| Flask-Migrate | Database migration integration |
+| Alembic | Database schema migration management |
+| python-dotenv | Environment variable loading |
+| PyJWT | JWT creation and validation |
+| Werkzeug | Password hashing and verification |
+| Git | Version control |
+| GitHub | Remote repository hosting |
 
 ## Setup
 
@@ -61,14 +76,23 @@ CRUD operations are planned for upcoming development stages.
 
 - Python 3.13
 - Git
+- Windows PowerShell
+- Visual Studio Code (recommended)
 
-### Local Installation (Windows PowerShell)
+### Local Installation
 
-Clone the repository:
+Clone the repository and navigate to the project folder:
 
 ```powershell
 git clone https://github.com/jonrlstockwell/zugix-project-api.git
 cd zugix-project-api
+```
+
+If reviewing Unit 2 before it has been merged into main,
+switch to the Unit 2 development branch:
+
+```powershell
+git switch unit-2-auth
 ```
 
 Create and activate a virtual environment:
@@ -78,27 +102,31 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-Install the pinned dependencies:
+Install the pinned project dependencies:
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
-If a local `.env` file does not already exist, create it
-from the provided template:
+Create a local environment file from the provided template
+if one does not already exist:
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+}
 ```
 
-Generate a unique JWT signing secret:
+Generate a secure JWT secret:
 
 ```powershell
 python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
-Replace the JWT_SECRET placeholder in `.env` with
-the generated value.
+Replace the JWT_SECRET placeholder in `.env` with the
+generated value.
+
+Do not share or commit the generated secret.
 
 Apply the existing database migrations:
 
@@ -116,12 +144,33 @@ The API will be available locally at:
 
 http://127.0.0.1:5000
 
-Stop the development server using Ctrl+C.
-
-### View Registered Routes
+Verify the server is running by opening another
+PowerShell window and executing:
 
 ```powershell
-python -m flask --app zugix_api routes
+curl.exe -i http://127.0.0.1:5000/health
+```
+
+Stop the development server using Ctrl+C.
+
+The Flask development server is intended for local
+development and is not suitable for production deployment.
+
+### Resuming Development
+
+When returning to an existing local installation:
+
+```powershell
+cd $HOME\zugix-project-api
+.\.venv\Scripts\Activate.ps1
+code .
+git status
+```
+
+Start the development server when needed:
+
+```powershell
+python -m flask --app zugix_api run
 ```
 
 ## Environment Variables
@@ -132,41 +181,52 @@ This file is excluded from Git because it contains
 sensitive configuration values.
 
 The tracked `.env.example` file provides a safe
-configuration template.
+configuration template containing placeholder values.
 
 | Variable | Description | Example |
 | --- | --- | --- |
 | DATABASE_URL | Database connection URI | sqlite:///dev.db |
-| JWT_SECRET | Secret key used to sign and verify JWT access tokens | your-jwt-secret-here |
+| JWT_SECRET | Secret used to sign and verify JWT access tokens | your-jwt-secret-here |
 
-If DATABASE_URL is not supplied, development mode falls
-back to a local SQLite database.
+Development mode falls back to a local SQLite database
+when DATABASE_URL is not supplied.
 
-Testing and production configurations require an explicit
-database URL. Testing should use a separate database from
-development and production.
+Testing and production environments require an explicit
+database configuration.
 
-JWT secrets must be unique to each environment and must
-not be committed to version control.
+A dedicated testing database must be configured before
+running tests that create, modify, or delete records.
+The current testing configuration does not automatically
+guarantee database isolation.
 
-### Authentication Configuration
+### JWT Configuration
 
 | Setting | Value |
 | --- | --- |
-| JWT_ALGORITHM | HS256 |
-| JWT_LIFETIME_MINUTES | 30 |
+| JWT algorithm | HS256 |
+| Access token lifetime | 30 minutes |
+| Token subject | Authenticated user ID |
+| Role claim | User's role at token issuance |
 
-These settings are defined in `zugix_api/config.py`.
+Generate a unique secret for each environment.
+
+Never commit `.env`, real credentials, complete JWT
+access tokens, or private signing secrets to Git.
 
 ## Database Migrations
 
-This project uses Flask-Migrate and Alembic to manage
+The application uses Flask-Migrate and Alembic to manage
 database schema changes.
 
-The migration directory has already been initialized.
+### Existing Migrations
 
-Developers cloning the repository should apply existing
-migrations rather than run `db init` again.
+| Revision | Description |
+| --- | --- |
+| 3593eebdefea | Create users table |
+| 3acd7d873627 | Add user role |
+
+The migrations have been successfully applied to the
+local SQLite development database.
 
 ### Generate a Migration
 
@@ -176,7 +236,7 @@ When database models are created or modified:
 python -m flask --app zugix_api db migrate -m "Describe database changes"
 ```
 
-Review generated migrations before applying them.
+Review the generated migration files before applying them.
 
 ### Apply Migrations
 
@@ -190,64 +250,112 @@ python -m flask --app zugix_api db upgrade
 python -m flask --app zugix_api db current
 ```
 
-### Current Migration Status
+### View Migration History
 
-| Revision | Description |
-| --- | --- |
-| 3593eebdefea | Create users table |
-| 3acd7d873627 | Add non-null user role with default user |
+```powershell
+python -m flask --app zugix_api db history
+```
 
-Current migration revision: `3acd7d873627`
+The migrations directory is already initialized and
+tracked in Git.
 
-Development database: `instance/dev.db`
+Developers cloning this repository should apply the
+existing migrations instead of running `db init` again.
 
-Both migrations have been applied successfully.
+The local development database is stored at:
 
-The role migration preserved existing user records and
-assigned the default user role to all existing accounts.
+```text
+instance/dev.db
+```
 
-Local database files and database backups are excluded
+Database files and local database backups are excluded
 from version control.
 
-## Database Models
+## Data Models
 
 ### User
 
-The User model represents a registered developer.
+The User model is defined in `zugix_api/models.py`.
 
-Table name: `users`
+It represents an authenticated account within the API.
 
 | Field | Type | Constraints |
 | --- | --- | --- |
 | id | Integer | Primary key |
-| email | String(254) | Required, unique |
+| email | String(254) | Unique, required |
 | password_hash | String(255) | Required |
-| created_at | DateTime | Required, database-generated timestamp |
+| created_at | DateTime | Required, database-generated |
 | role | String(20) | Required, defaults to user |
 
-Passwords are stored as hashes rather than plaintext.
+Passwords are never intentionally stored in plaintext.
 
-Password hashes are never included in API responses.
+User email addresses are normalized by removing
+surrounding whitespace and converting them to lowercase.
 
-The user role is stored persistently in the database.
-New accounts receive the standard user role by default.
+The database enforces unique email addresses.
 
-## Implemented API Endpoints
+### User Roles
 
-| Method | Path | Purpose | Access | Success | Errors |
+The API currently supports two roles:
+
+| Role | Purpose |
+| --- | --- |
+| user | Standard authenticated account |
+| admin | Administrator privileges |
+
+Newly registered accounts receive the user role by default.
+
+Public registration and profile updates cannot be used
+to grant administrator privileges.
+
+Administrator privileges are assigned through trusted
+database-side operations during development.
+
+### Project
+
+The Project model is planned for the next major
+development stage.
+
+Each project will belong to a single User through an
+ownership relationship.
+
+Project descriptions, development status, technologies,
+and repository information are intended to support
+portfolio project management.
+
+Collaborative ownership and shared projects are outside
+the initial project scope.
+
+## API Endpoints
+
+### Implemented Endpoints
+
+| Method | Endpoint | Purpose | Access | Success |
+| --- | --- | --- | --- | --- |
+| GET | /health | Application health check | Public | 200 |
+| POST | /auth/register | Register a user | Public | 201 |
+| POST | /auth/login | Authenticate a user | Public | 200 |
+| GET | /auth/profile | Retrieve current user | Authenticated | 200 |
+| PATCH | /auth/profile | Update current user email | Authenticated | 200 |
+| GET | /admin/ping | Verify administrator access | Administrator | 200 |
+
+### Planned Project Endpoints
+
+| Method | Endpoint | Purpose | Access | Success | Errors |
 | --- | --- | --- | --- | --- | --- |
-| GET | /health | Check API availability | Public | 200 | |
-| POST | /auth/register | Register a new user | Public | 201 | 400 |
-| POST | /auth/login | Authenticate a user and issue a JWT | Public | 200 | 400, 401, 500 |
-| GET | /auth/profile | Retrieve the current user's profile | Authenticated | 200 | 401, 500 |
-| PATCH | /auth/profile | Update the current user's profile | Authenticated | 200 | 400, 401, 500 |
-| GET | /admin/ping | Verify administrator access | Admin only | 200 | 401, 403, 500 |
+| POST | /projects | Create a project | Authenticated | 201 | 400, 401 |
+| GET | /projects | List owned projects | Authenticated | 200 | 401 |
+| GET | /projects/{id} | Retrieve an owned project | Owner | 200 | 401, 404 |
+| PATCH | /projects/{id} | Update an owned project | Owner | 200 | 400, 401, 404 |
+| DELETE | /projects/{id} | Delete an owned project | Owner | 204 | 401, 404 |
 
-## Health Check
+Project endpoints are planned and are not yet implemented.
+
+## Health Endpoint
 
 ### GET /health
 
-Checks whether the API is running.
+Returns the application health status.
 
 Example request:
 
@@ -255,243 +363,207 @@ Example request:
 curl.exe -i http://127.0.0.1:5000/health
 ```
 
-Success response: `200 OK`
+Example response:
 
 ```json
 {
-  "status": "ok"
+    "status": "ok"
 }
 ```
 
-## User Registration
+Success status:
 
-### POST /auth/register
+```text
+200 OK
+```
+
+The health endpoint does not require authentication.
+
+## Authentication
+
+Authentication is implemented in `zugix_api/auth.py`
+using a Flask Blueprint.
+
+### User Registration
+
+#### POST /auth/register
 
 Creates a new user account.
 
-Request body:
+Example request body:
 
 ```json
 {
-  "email": "developer@example.com",
-  "password": "ExamplePassword123!"
+    "email": "developer@example.com",
+    "password": "ExamplePassword123!"
 }
 ```
 
-### Registration Validation
+Registration validates that:
 
-- The request body must be a JSON object.
-- Email addresses must have a valid basic format.
-- Email addresses are normalized to lowercase.
-- Email addresses cannot exceed 254 characters.
-- Passwords must contain between 8 and 128 characters.
-- Passwords cannot contain only whitespace.
-- Duplicate email addresses are rejected.
-- Passwords are hashed before database storage.
-- New accounts receive the standard user role.
-- Client-supplied roles cannot grant administrator privileges.
+- The request contains a JSON object.
+- The email address has a valid basic format.
+- The email address does not exceed 254 characters.
+- The password contains between 8 and 128 characters.
+- The password is not empty or whitespace-only.
+- The email address is not already registered.
 
-Success response: `201 Created`
+Passwords are hashed using Werkzeug's
+generate_password_hash function before storage.
+
+Example successful response:
 
 ```json
 {
-  "id": 1,
-  "email": "developer@example.com",
-  "created_at": "2027-01-01T18:56:49"
+    "id": 1,
+    "email": "developer@example.com",
+    "created_at": "2027-01-01T18:56:49"
 }
 ```
 
-### Registration Errors
+Success status:
 
-| Error Code | HTTP Status | Description |
-| --- | --- | --- |
-| invalid_json | 400 | Request body is not a JSON object |
-| invalid_email | 400 | Email is missing or invalid |
-| invalid_password | 400 | Password is missing or invalid |
-| duplicate_email | 400 | Email is already registered |
-
-## User Login
-
-### POST /auth/login
-
-Authenticates a registered user by validating their
-email address and password.
-
-When authentication succeeds, the API generates a
-signed JSON Web Token (JWT).
-
-Request body:
-
-```json
-{
-  "email": "developer@example.com",
-  "password": "ExamplePassword123!"
-}
+```text
+201 Created
 ```
 
-Success response: `200 OK`
+Possible errors:
 
-```json
-{
-  "token": "[SIGNED_JWT]"
-}
-```
-
-The response includes a `Cache-Control: no-store` header
-to discourage caching of access tokens.
-
-### JWT Claims
-
-| Claim | Description |
+| Code | HTTP Status |
 | --- | --- |
-| sub | Authenticated user's ID represented as a string |
-| role | User role retrieved from the database at login |
-| exp | Token expiration timestamp |
+| invalid_json | 400 |
+| invalid_email | 400 |
+| invalid_password | 400 |
+| duplicate_email | 400 |
 
-Tokens are signed using HS256 and expire 30 minutes
-after issuance.
+The response does not expose the user's password hash.
 
-The JWT signing secret is loaded from environment
-configuration.
+### User Login
 
-The JWT role claim represents the user's role at the time
-the token was issued. Administrator authorization uses
-the user's current database role rather than trusting
-an older token claim.
+#### POST /auth/login
 
-### Login Errors
+Authenticates an existing user using their email
+address and password.
 
-| Error Code | HTTP Status | Description |
+Example request body:
+
+```json
+{
+    "email": "developer@example.com",
+    "password": "ExamplePassword123!"
+}
+```
+
+The submitted password is verified using Werkzeug's
+check_password_hash function.
+
+When authentication succeeds, the API issues a signed
+JWT access token.
+
+Example response:
+
+```json
+{
+    "token": "<JWT access token>"
+}
+```
+
+Success status:
+
+```text
+200 OK
+```
+
+Possible errors:
+
+| Code | HTTP Status |
+| --- | --- |
+| invalid_json | 400 |
+| invalid_email | 400 |
+| invalid_password | 400 |
+| invalid_credentials | 401 |
+| configuration_error | 500 |
+
+Incorrect passwords and nonexistent accounts return
+the same generic invalid_credentials response.
+
+Example:
+
+```json
+{
+    "error": {
+        "code": "invalid_credentials",
+        "message": "Invalid email or password."
+    }
+}
+```
+
+Successful login responses use Cache-Control: no-store.
+
+## JSON Web Tokens
+
+JWT access tokens are signed using HS256 and the
+configured JWT_SECRET.
+
+The default token lifetime is 30 minutes.
+
+The access token includes:
+
+- sub: authenticated user ID represented as a string
+- role: user's role at the time of token issuance
+- exp: token expiration timestamp
+
+The JWT signature allows the server to detect
+unauthorized token modification.
+
+JWT payloads are encoded, not encrypted. Sensitive
+information such as passwords and signing secrets must
+never be included in them.
+
+### Authentication Header
+
+Protected endpoints require a Bearer token:
+
+```text
+Authorization: Bearer <access-token>
+```
+
+The reusable authentication decorator verifies:
+
+- Authorization header structure
+- Bearer authentication scheme
+- JWT signature
+- JWT expiration
+- Required JWT claims
+- Valid user ID in the subject claim
+
+The authenticated user ID is assigned to Flask's
+request-scoped `g.current_user_id`.
+
+Protected handlers use that identity to retrieve
+the authenticated user's database record.
+
+### Missing, Invalid, and Expired Tokens
+
+| Error Code | HTTP Status | Meaning |
 | --- | --- | --- |
-| invalid_json | 400 | Request body is not a JSON object |
-| invalid_email | 400 | Email is missing or invalid |
-| invalid_password | 400 | Password is missing or invalid |
-| invalid_credentials | 401 | Email or password is incorrect |
-| configuration_error | 500 | Authentication configuration is unavailable |
+| unauthorized | 401 | Authentication is missing or identity cannot be established |
+| invalid_token | 401 | Token is malformed or invalid |
+| token_expired | 401 | Token has expired |
 
-Unknown email addresses and incorrect passwords return
-the same generic authentication error.
+Expired tokens require the user to log in again.
 
-Example error response:
-
-```json
-{
-  "error": {
-    "code": "invalid_credentials",
-    "message": "Invalid email or password."
-  }
-}
-```
-
-## Route Protection
-
-The `require_auth` decorator is defined in
-`zugix_api/auth.py`.
-
-Protected routes require an Authorization header containing
-a valid Bearer access token.
-
-```http
-Authorization: Bearer [SIGNED_JWT]
-```
-
-The decorator performs the following checks before allowing
-the protected route to execute:
-
-1. Reads the Authorization header.
-2. Validates the Bearer authentication scheme.
-3. Verifies the JWT signature using the configured
-   secret and algorithm.
-4. Requires the sub and exp claims.
-5. Verifies the token has not expired.
-6. Validates and converts the subject to an integer user ID.
-7. Stores the authenticated user ID in `g.current_user_id`.
-
-Missing, malformed, expired, or invalid tokens receive
-a 401 Unauthorized response.
-
-The protected route is not executed when token
-authentication fails.
-
-Flask's request-local context makes the authenticated
-identity available to protected views.
-
-Project ownership authorization will be implemented
-separately when the project endpoints are created.
-
-## Token Expiry and Rejection
-
-Access tokens expire 30 minutes after issuance.
-
-The authentication decorator distinguishes expired tokens
-from other invalid tokens while maintaining a consistent
-JSON error structure.
-
-### Expired Token Response
-
-HTTP status: `401 Unauthorized`
-
-```json
-{
-  "error": {
-    "code": "token_expired",
-    "message": "Access token has expired. Please log in again."
-  }
-}
-```
-
-### Invalid Token Response
-
-HTTP status: `401 Unauthorized`
-
-```json
-{
-  "error": {
-    "code": "invalid_token",
-    "message": "Access token is invalid."
-  }
-}
-```
-
-The decorator catches ExpiredSignatureError before
-InvalidTokenError so expired tokens receive a specific
-authentication error.
-
-### Stateless Authentication
-
-Token expiration limits the amount of time that a captured
-or stolen access token can be reused.
-
-The API does not currently maintain a token revocation list
-or server-side session state.
-
-Removing a token from a client does not immediately
-invalidate other copies of that token.
-
-Immediate token revocation would require additional
-server-side mechanisms or signing key rotation.
-
-Removing a user's administrator role immediately prevents
-access to administrator-only endpoints because those
-endpoints authorize against the current database role.
-
-This removes administrator privileges but does not revoke
-the access token itself.
+The current implementation does not include refresh
+tokens or a token revocation system.
 
 ## User Profile
 
 ### GET /auth/profile
 
-Returns the currently authenticated user's profile.
+Retrieves the currently authenticated user's profile.
 
-The endpoint uses the verified JWT subject to retrieve
-the User record from the database.
-
-If the identified user does not exist, the API returns
-401 Unauthorized.
-
-Obtain an access token from `POST /auth/login` and
-store it in a local PowerShell variable named `$token`.
+The user is identified through the verified JWT rather
+than a client-supplied user ID.
 
 Example request:
 
@@ -499,367 +571,292 @@ Example request:
 curl.exe -i http://127.0.0.1:5000/auth/profile -H "Authorization: Bearer $token"
 ```
 
-Success response: `200 OK`
+Example response:
 
 ```json
 {
-  "id": 1,
-  "email": "developer@example.com",
-  "created_at": "2027-01-01T18:56:49"
+    "id": 1,
+    "email": "developer@example.com",
+    "created_at": "2027-01-01T18:56:49"
 }
 ```
 
-The endpoint returns only the user's ID, email address,
-and creation timestamp.
+Success status:
 
-Passwords and password hashes are never returned.
+```text
+200 OK
+```
 
-The response includes a `Cache-Control: no-store` header.
+Profile responses do not expose password hashes,
+signing secrets, or JWTs.
 
 ### PATCH /auth/profile
 
-Updates the currently authenticated user's profile.
+Allows an authenticated user to update their own email
+address.
 
-Only the email field is permitted to be updated.
-
-Request body:
-
-```json
-{
-  "email": "developer.updated@example.com"
-}
-```
-
-Example PowerShell request:
-
-```powershell
-@{email="developer.updated@example.com"} |
-    ConvertTo-Json -Compress |
-    curl.exe -i -X PATCH http://127.0.0.1:5000/auth/profile -H "Authorization: Bearer $token" -H "Content-Type: application/json" --data-binary "@-"
-```
-
-Success response: `200 OK`
+Example request body:
 
 ```json
 {
-  "id": 1,
-  "email": "developer.updated@example.com",
-  "created_at": "2027-01-01T18:56:49"
+    "email": "updated@example.com"
 }
 ```
 
-### Profile Update Validation
+Only the email field may be updated.
 
-- The caller must be authenticated.
-- The request body must be a JSON object.
-- Only the email field is allowed.
-- Unknown and protected fields are rejected.
-- Emails are normalized by removing surrounding
-  whitespace and converting to lowercase.
-- Email addresses must match the registration format.
-- Email addresses cannot exceed 254 characters.
-- Duplicate email addresses are rejected.
-- An unchanged normalized email returns a successful
-  response without modifying the record.
-- Database changes are committed after validation.
-- Integrity errors trigger a database rollback.
+The API rejects attempts to modify protected or
+unsupported fields, including:
 
-### Profile Field Permissions
+- id
+- role
+- password_hash
+- created_at
 
-| Field | Readable through profile API | Editable |
-| --- | --- | --- |
-| id | Yes | No |
-| email | Yes | Yes |
-| created_at | Yes | No |
-| password_hash | No | No |
-| role | No | No |
+Email updates are normalized and validated using the
+same basic rules as registration.
 
-Other fields cannot be modified through the profile
-endpoint.
+Duplicate email addresses are rejected.
 
-### Profile Ownership
+Submitting the user's existing email address is treated
+as a successful unchanged update.
 
-The server determines which user record is retrieved or
-updated using `g.current_user_id`, derived from the verified
-JWT subject.
+Success status:
 
-The client cannot select another user by providing a user
-ID in the URL, query parameters, or JSON request body.
-
-Query parameters cannot override the authenticated identity,
-and additional JSON fields are rejected during updates.
-
-Both profile endpoints return only safe user fields and
-include a `Cache-Control: no-store` response header.
-
-### Profile Errors
-
-| Error Code | HTTP Status | Description |
-| --- | --- | --- |
-| invalid_json | 400 | Request body is not a JSON object |
-| invalid_fields | 400 | Request contains disallowed fields |
-| invalid_email | 400 | Email is missing or invalid |
-| duplicate_email | 400 | Email is already registered |
-| unauthorized | 401 | Missing or incorrect authorization header, or user does not exist |
-| invalid_token | 401 | Invalid JWT signature, format, or claims |
-| token_expired | 401 | Access token has expired |
-| configuration_error | 500 | Authentication configuration is unavailable |
-
-Example validation error:
-
-```json
-{
-  "error": {
-    "code": "invalid_fields",
-    "message": "Only the email field can be updated."
-  }
-}
+```text
+200 OK
 ```
 
-## Roles and Administrator Access
+Possible errors:
 
-The User model includes a non-null role column with
-a default value of `user`.
-
-The current authorization design recognizes two roles:
-
-| Role | Description |
+| Code | HTTP Status |
 | --- | --- |
-| user | Standard authenticated developer |
-| admin | User with administrator privileges |
+| invalid_json | 400 |
+| invalid_fields | 400 |
+| invalid_email | 400 |
+| duplicate_email | 400 |
+| unauthorized | 401 |
+| invalid_token | 401 |
+| token_expired | 401 |
 
-New users receive the standard user role automatically.
+Profile responses use Cache-Control: no-store.
 
-Public registration and profile endpoints do not permit
-clients to assign administrator privileges.
+Email confirmation, password changes, and additional
+verification for sensitive account updates are reserved
+for future enhancements.
 
-JWT access tokens include the user's database role at
-the time of login.
+## Administrator Authorization
 
-Administrator authorization checks the current database
-role rather than relying solely on the JWT role claim.
+Administrator authorization is implemented in
+`zugix_api/admin.py`.
 
 ### GET /admin/ping
 
-Verifies administrator-only access.
+Provides an administrator-only endpoint for verifying
+role-based access control.
 
-This endpoint is defined in `zugix_api/admin.py` and
-registered through the admin blueprint.
+The endpoint requires a valid JWT and retrieves the
+authenticated user's current role from the database.
 
-Authentication is performed by the `require_auth`
-decorator before the administrator role is checked.
+Administrator authorization does not rely solely on the
+role claim contained in the JWT.
 
-The view loads the current user from the database using
-`g.current_user_id`.
-
-Example request:
-
-```powershell
-curl.exe -i http://127.0.0.1:5000/admin/ping -H "Authorization: Bearer $token"
-```
-
-Success response: `200 OK`
+Example successful response:
 
 ```json
 {
-  "status": "ok",
-  "role": "admin"
+    "status": "ok",
+    "role": "admin"
 }
 ```
 
-### Administrator Access Rules
+Success status:
 
-- Missing or invalid authentication returns 401.
-- An authenticated regular user receives 403.
-- An authenticated administrator receives 200.
-- Missing user records return 401.
-- Client-supplied role values cannot override permissions.
-- Administrator access is determined using current
-  database information.
+```text
+200 OK
+```
 
-### Authorization Errors
+Possible errors:
 
-| Error Code | HTTP Status | Description |
-| --- | --- | --- |
-| unauthorized | 401 | Missing authorization or user does not exist |
-| invalid_token | 401 | Invalid JWT |
-| token_expired | 401 | Expired JWT |
-| forbidden | 403 | Authenticated user does not have the admin role |
-| configuration_error | 500 | Authentication configuration is unavailable |
+| Code | HTTP Status |
+| --- | --- |
+| unauthorized | 401 |
+| invalid_token | 401 |
+| token_expired | 401 |
+| forbidden | 403 |
 
-Example forbidden response:
+If administrator privileges are removed from a user,
+the administrator endpoint denies further access
+even if the user's existing JWT still contains an
+administrator role claim.
+
+Removing administrator privileges does not revoke
+the JWT itself. The token may remain usable for
+ordinary authenticated endpoints until expiration.
+
+## HTTP Error Handling
+
+The API uses a consistent nested JSON error structure
+for implemented validation and authentication failures.
+
+Example:
 
 ```json
 {
-  "error": {
-    "code": "forbidden",
-    "message": "Administrator access is required."
-  }
+    "error": {
+        "code": "invalid_credentials",
+        "message": "Invalid email or password."
+    }
 }
 ```
 
-### Administrator Provisioning
+### HTTP Status Codes
 
-Administrator privileges are assigned through trusted,
-private administrative operations.
+| Status | Meaning |
+| --- | --- |
+| 200 OK | Request completed successfully |
+| 201 Created | New resource created |
+| 204 No Content | Successful operation without a response body |
+| 400 Bad Request | Invalid input or request data |
+| 401 Unauthorized | Valid authentication is required |
+| 403 Forbidden | Authenticated caller lacks permission |
+| 404 Not Found | Requested resource is unavailable |
+| 500 Internal Server Error | Server-side failure |
 
-For local development, a disposable test user can be
-promoted from an application context by updating the
-User record and committing the transaction.
+The 204 and project-specific 404 responses will be
+implemented during project CRUD development.
 
-After confirming the local development database and
-selecting the intended test user:
+### Authentication vs. Authorization
 
-```python
-user.role = "admin"
-db.session.commit()
-```
+Authentication establishes the identity of the caller.
 
-No public administrator promotion endpoint is provided.
+Authorization determines whether that caller is
+permitted to perform the requested operation.
 
-Administrator privileges can be removed through the same
-trusted development workflow:
+HTTP 401 Unauthorized indicates that a valid
+authenticated identity could not be established.
 
-```python
-user.role = "user"
-db.session.commit()
-```
+HTTP 403 Forbidden indicates that the caller has
+been authenticated but lacks the required permission.
 
-### Authentication and Authorization
-
-Authentication verifies the caller's identity.
-
-Authorization determines what that authenticated caller
-is permitted to access.
-
-Administrator checks use the current database role so
-that removing administrator privileges prevents access
-even if an earlier JWT contains the admin claim.
-
-Administrator status does not automatically grant access
-to another user's profile or future project resources.
-Those permissions require separate authorization rules.
-
-## Planned API Endpoints
-
-| Method | Path | Purpose | Access | Success | Errors |
-| --- | --- | --- | --- | --- | --- |
-| POST | /projects | Create a project | Authenticated | 201 | 400, 401 |
-| GET | /projects | List current user's projects | Authenticated | 200 | 401 |
-| GET | /projects/{id} | Retrieve an owned project | Owner only | 200 | 401, 404 |
-| PATCH | /projects/{id} | Update an owned project | Owner only | 200 | 400, 401, 404 |
-| DELETE | /projects/{id} | Delete an owned project | Owner only | 204 | 401, 404 |
-
-Project records will belong to a single authenticated user.
-
-Users will only be permitted to access and modify their
-own projects.
+For future project endpoints, inaccessible projects
+will generally return 404 to avoid exposing the
+existence of resources belonging to other users.
 
 ## Manual Verification
 
-### Authentication
+The application has been manually tested using:
 
-The following behaviors have been manually verified:
+- Windows PowerShell
+- curl.exe
+- Flask test client
+- Python scripts
+- Read-only SQLite database inspection
+- Werkzeug password verification
+- PyJWT signature and expiration verification
 
-- Health endpoint returns 200 OK.
-- User registration returns 201 Created.
-- Invalid registration data is rejected.
-- Duplicate email addresses are rejected.
-- Passwords are stored as hashes.
-- Correct passwords pass hash verification.
-- Incorrect passwords fail hash verification.
-- Successful login returns 200 OK and a JWT.
-- Incorrect passwords return 401 Unauthorized.
-- Unknown email addresses return 401 Unauthorized.
-- JWT signatures and expiration claims are verified.
-- Missing authorization headers return 401.
-- Tampered JWT signatures return 401.
-- Incorrect authorization schemes return 401.
-- Valid JWTs allow access to protected profiles.
+### User Registration Verification
 
-### Token Expiration
-
-Token expiration was manually tested by temporarily reducing
-the token lifetime to one minute.
-
-The same token successfully accessed the protected profile
-endpoint before expiration and was rejected after waiting
-75 seconds.
-
-The standard 30-minute configuration was restored following
-the experiment.
-
-| Test | Expected Result | Observed Result |
+| Test | Expected Result | Status |
 | --- | --- | --- |
-| Fresh token | 200 OK | 200 OK |
-| Tampered token | 401 invalid_token | 401 invalid_token |
-| Expired token | 401 token_expired | 401 token_expired |
-| Missing token | 401 unauthorized | 401 unauthorized |
-| Public health endpoint | 200 OK | 200 OK |
+| Valid registration | 201 Created | Passed |
+| Missing JSON object | 400 Bad Request | Passed |
+| Invalid email | 400 Bad Request | Passed |
+| Invalid password | 400 Bad Request | Passed |
+| Duplicate email | 400 Bad Request | Passed |
+| Password stored as hash | True | Passed |
+| Password hash excluded from response | True | Passed |
 
-### Profile Updates and Account Isolation
+### Login Verification
 
-Profile ownership was tested with two independently
-registered users and separate JWT access tokens.
+| Test | Expected Result | Status |
+| --- | --- | --- |
+| Correct credentials | 200 OK | Passed |
+| Incorrect password | 401 Unauthorized | Passed |
+| Nonexistent account | 401 Unauthorized | Passed |
+| JWT signature verification | Valid | Passed |
+| JWT expiration claim | Present | Passed |
+| JWT role claim | Present | Passed |
 
-Both users were able to read and update their own profiles.
+### Protected Endpoint Verification
 
-Attempts to redirect a request to another user's record
-were unsuccessful.
+| Test | Expected Result | Status |
+| --- | --- | --- |
+| Valid Bearer token | 200 OK | Passed |
+| Missing token | 401 Unauthorized | Passed |
+| Tampered token | 401 Unauthorized | Passed |
+| Incorrect authorization scheme | 401 Unauthorized | Passed |
+| Expired token | 401 Unauthorized | Passed |
 
-| Test | Observed Result |
-| --- | --- |
-| Register two independent users | 201 Created |
-| Login with both accounts | Tokens issued |
-| Read user A profile | 200 OK, user A |
-| Read user B profile | 200 OK, user B |
-| Update user A email | 200 OK |
-| Update user B email | 200 OK |
-| Email normalization | Verified |
-| Select user B through query parameter using token A | Returned user A |
-| Attempt cross-account update using token A | 400 invalid_fields |
-| Attempt duplicate email | 400 duplicate_email |
-| Attempt role modification | 400 invalid_fields |
-| Update using invalid email | 400 invalid_email |
-| Update without authentication | 401 unauthorized |
-| Final independent profile reads | Both profiles unchanged by unauthorized attempts |
+### JWT Expiration Verification
 
-### Role-Based Access Verification
+The token lifetime was temporarily reduced to one
+minute for a controlled development test.
 
-The role migration was applied to the existing development
-database. All three existing users were preserved and
-assigned the default user role.
+A newly issued token successfully accessed the
+protected profile endpoint.
 
-A disposable development user was temporarily promoted
-to administrator through a private application context.
+After waiting 75 seconds, the same token was rejected
+with the token_expired error and HTTP 401.
 
-| Test | Observed Result |
-| --- | --- |
-| Existing users receive default role | Passed |
-| Existing user records preserved | 3 of 3 |
-| Regular user JWT contains user role | Passed |
-| Administrator JWT contains admin role | Passed |
-| Admin endpoint without authentication | 401 Unauthorized |
-| Admin endpoint with regular user | 403 Forbidden |
-| Admin endpoint with administrator | 200 OK |
-| Attempted role change through profile | 400 invalid_fields |
-| Regular user profile access | 200 OK |
-| Public health endpoint | 200 OK |
-| Remove administrator role from test user | Passed |
-| Reuse administrator JWT after demotion | 403 Forbidden |
-| All existing test users restored to regular roles | Passed |
+The normal token lifetime was restored to 30 minutes
+following the expiration test.
 
-The demotion test confirmed that administrator access is
-determined from the current database role rather than
-an outdated JWT role claim.
+The final configuration was verified before committing
+and pushing the implementation.
+
+### Profile Update and Account Isolation
+
+Two separate development accounts were created to
+verify authenticated profile ownership.
+
+| Test | Expected Result | Status |
+| --- | --- | --- |
+| User A retrieves own profile | 200 | Passed |
+| User B retrieves own profile | 200 | Passed |
+| User A updates own email | 200 | Passed |
+| User B updates own email | 200 | Passed |
+| Email normalization | Normalized | Passed |
+| Query parameter attempts to select another user | Own profile returned | Passed |
+| Attempt to update another user's ID | 400 | Passed |
+| Attempt to use another user's email | 400 | Passed |
+| Attempt to modify role | 400 | Passed |
+| Invalid email update | 400 | Passed |
+| Unauthenticated profile update | 401 | Passed |
+
+Both accounts were retrieved again after testing
+to confirm their identities and account data
+remained isolated.
+
+### Role-Based Authorization Verification
+
+| Test | Expected Result | Status |
+| --- | --- | --- |
+| Missing token on admin endpoint | 401 | Passed |
+| Regular user on admin endpoint | 403 | Passed |
+| Administrator on admin endpoint | 200 | Passed |
+| Regular user attempts role escalation | 400 | Passed |
+| Regular user accesses own profile | 200 | Passed |
+| Demoted administrator uses existing JWT | 403 | Passed |
+
+A development test account was temporarily promoted
+to administrator to verify role-based access.
+
+The account was then returned to the standard user role.
+
+The same previously issued administrator JWT was
+retested and correctly denied access after demotion.
+
+All three existing development accounts were confirmed
+to have the regular user role following the test.
 
 ### Authentication and Authorization Audit
 
 All protected routes were manually audited to verify
 consistent authentication and authorization behavior.
 
-The audit was performed using missing tokens, tampered
-tokens, and a valid regular-user access token.
+The audit used missing tokens, tampered tokens, and
+a valid regular-user access token.
 
 | Endpoint | Missing Token | Invalid Token | Valid Regular User Token |
 | --- | --- | --- | --- |
@@ -867,131 +864,299 @@ tokens, and a valid regular-user access token.
 | PATCH /auth/profile | 401 unauthorized | 401 invalid_token | 200 OK |
 | GET /admin/ping | 401 unauthorized | 401 invalid_token | 403 forbidden |
 
-The valid PATCH request used the user's existing email
-address, confirming that an unchanged profile update
-returns 200 without modifying account data.
+The valid PATCH request used the user's existing
+email address, confirming that an unchanged profile
+update returns 200 without modifying account data.
 
 The public health endpoint continued to return 200 OK.
-
-### HTTP 401 vs 403
-
-401 Unauthorized indicates that the API cannot establish
-a valid authenticated identity.
-
-Examples include:
-
-- Missing Authorization header
-- Invalid or tampered JWT
-- Expired JWT
-- Token referencing a nonexistent user
-
-403 Forbidden indicates that the API has established
-the caller's identity but the caller does not have
-permission to perform the requested operation.
-
-An example is a regular user attempting to access
-the administrator-only endpoint.
-
-Both authentication and authorization failures use the
-same nested JSON error structure, with distinct error
-codes and messages.
 
 All nine protected-route audit cases returned the
 expected HTTP status and response body.
 
+### Authentication Security Challenge
+
+A security verification challenge was completed on
+January 1, 2027, to evaluate password storage,
+credential verification, and protected endpoint access.
+
+#### Password Storage Verification
+
+The local SQLite database was inspected in read-only
+mode without modifying existing records or exposing
+complete stored password hashes.
+
+The users table contained the following columns:
+
+- id
+- email
+- password_hash
+- created_at
+- role
+
+There was no plaintext password column.
+
+| Verification | Result |
+| --- | --- |
+| Password hash column exists | True |
+| Plaintext password column exists | False |
+| Password hashing algorithm | scrypt |
+| Scrypt parameters | 32768:8:1 |
+| Stored hash length for tested account | 162 characters |
+| Stored value differs from plaintext | True |
+| Correct password accepted | True |
+| Incorrect password accepted | False |
+
+Passwords are processed using Werkzeug's one-way
+password hashing functions.
+
+The login endpoint verifies submitted passwords against
+the stored hash rather than storing or comparing
+plaintext passwords in the database.
+
+#### Authentication Failure Testing
+
+Fresh authentication requests were tested using
+curl.exe and Windows PowerShell.
+
+| Test | Expected Status | Actual Status | Result |
+| --- | --- | --- | --- |
+| Public health check | 200 | 200 | Passed |
+| Login with incorrect password | 401 | 401 | Passed |
+| Login with nonexistent user | 401 | 401 | Passed |
+| Login with correct password | 200 | 200 | Passed |
+| Profile with valid JWT | 200 | 200 | Passed |
+| Profile without JWT | 401 | 401 | Passed |
+
+Incorrect passwords and nonexistent accounts returned
+the same HTTP status and JSON error response:
+
+```json
+{
+    "error": {
+        "code": "invalid_credentials",
+        "message": "Invalid email or password."
+    }
+}
+```
+
+Using identical error responses prevents the response
+body and HTTP status from directly revealing whether
+an account exists.
+
+Successful authentication returned a three-segment JWT
+that was subsequently accepted by the protected profile
+endpoint.
+
+Actual access tokens, complete password hashes, and
+signing secrets were not included in the recorded
+challenge evidence.
+
+#### Challenge Conclusion
+
+All tested authentication security cases returned
+the expected results.
+
+The challenge verified one-way password storage for
+the tested account, correct password verification,
+rejection of incorrect credentials, and authenticated
+access to protected resources.
+
+Storing passwords as one-way hashes allows the API
+to verify submitted passwords without retaining
+their original readable values.
+
+Plaintext password storage would directly expose users'
+passwords if the database were compromised.
+
+These manual tests verify the specified behaviors but
+do not constitute a comprehensive security audit.
+
+Rate limiting, authentication timing analysis, and
+additional production security controls remain
+future enhancements.
 
 ### Password Hash Demonstration
 
-A local demonstration script is included to verify password
-hashes for an existing development user.
+A reusable password verification demonstration script
+is included in the repository.
+
+Run the script from the project root:
 
 ```powershell
 python -m scripts.check_password_hash_demo
 ```
 
-The script prompts for an email address and passwords without
-placing passwords in source code.
+The script prompts for an existing test user email,
+a correct password, and an incorrect password.
+
+It verifies both submitted passwords against the
+stored hash without displaying the hash or passwords.
+
+Expected results:
+
+```text
+Correct password: True
+Incorrect password: False
+```
+
+## Security Considerations
+
+The project currently implements the following controls:
+
+- One-way password hashing using Werkzeug
+- Unique email constraints
+- Basic input validation
+- Signed and expiring JWT access tokens
+- Configurable JWT signing secrets
+- Bearer token validation
+- Protected account endpoints
+- Restricted profile update fields
+- Database-backed authorization checks
+- Consistent authentication failure responses
+- Cache-Control: no-store on sensitive responses
+- Git exclusions for private configuration and databases
+
+These controls provide the authentication and
+authorization foundation for the term project.
+
+The application is not yet considered production-ready.
+
+Additional production security enhancements may include:
+
+- HTTPS and production WSGI deployment
+- Login rate limiting
+- Authentication timing analysis
+- Email verification
+- Reauthentication for sensitive account changes
+- Token refresh and revocation
+- Bearer authentication challenge headers
+- Centralized error handling
+- Security event logging
+- Automated security and regression testing
 
 ## Project Structure
 
 ```text
 zugix-project-api/
-├── migrations/
-│   ├── versions/
-│   │   ├── 3593eebdefea_create_users_table.py
-│   │   └── 3acd7d873627_add_user_role.py
-│   ├── alembic.ini
-│   ├── env.py
-│   ├── README
-│   └── script.py.mako
-├── scripts/
-│   └── check_password_hash_demo.py
-├── zugix_api/
-│   ├── __init__.py
-│   ├── admin.py
-│   ├── auth.py
-│   ├── config.py
-│   ├── extensions.py
-│   ├── main.py
-│   └── models.py
-├── .env.example
-├── .gitignore
-├── README.md
-└── requirements.txt
+|
+|-- .env.example
+|-- .gitignore
+|-- README.md
+|-- requirements.txt
+|
+|-- migrations/
+|   |-- README
+|   |-- alembic.ini
+|   |-- env.py
+|   |-- script.py.mako
+|   |
+|   `-- versions/
+|       |-- 3593eebdefea_create_users_table.py
+|       `-- 3acd7d873627_add_user_role.py
+|
+|-- scripts/
+|   `-- check_password_hash_demo.py
+|
+`-- zugix_api/
+    |-- __init__.py
+    |-- admin.py
+    |-- auth.py
+    |-- config.py
+    |-- extensions.py
+    |-- main.py
+    `-- models.py
 ```
 
-Local environment files, virtual environments, Python
-cache files, database files, and local database backups
-are excluded from Git.
+Local-only resources such as `.env`, `.venv`,
+`instance/dev.db`, and Python cache directories are
+excluded from Git.
 
 ## Development Roadmap
 
-- [x] Project planning and API contract
-- [x] Flask application foundation
-- [x] Environment configuration
-- [x] Git repository and version control
-- [x] Health check endpoint
-- [x] User model and database migration
-- [x] User registration
-- [x] Password hashing and verification
-- [x] User login
-- [x] JWT issuance
-- [x] JWT request verification
-- [x] Reusable authentication decorator
-- [x] Protected user profile endpoint
-- [x] Expired token rejection
-- [x] Distinct authentication failure responses
-- [x] Protected profile update endpoint
-- [x] Profile field allowlisting
-- [x] Two-account isolation verification
-- [x] User role database migration
-- [x] Database-backed JWT role issuance
-- [x] Role-based access control
-- [x] Administrator blueprint and protected endpoint
-- [x] Administrator authorization verification
-- [x] Administrator demotion verification
+### Unit 1 - Project Foundation
+
+- [x] Define project scope
+- [x] Identify core resource and ownership rules
+- [x] Plan REST API endpoints
+- [x] Create Python virtual environment
+- [x] Install and pin project dependencies
+- [x] Create Flask application factory
+- [x] Configure development environments
+- [x] Configure database extensions
+- [x] Implement public health endpoint
+- [x] Initialize Git repository
+- [x] Configure GitHub remote
+- [x] Document local development setup
+- [x] Verify Flask application foundation
+- [x] Complete Unit 1 review
+
+### Unit 2 - Authentication and Authorization
+
+- [x] Create User model
+- [x] Initialize database migrations
+- [x] Generate and apply users table migration
+- [x] Implement user registration
+- [x] Validate registration input
+- [x] Hash and verify passwords
+- [x] Implement user login
+- [x] Generate signed JWT access tokens
+- [x] Implement reusable authentication decorator
+- [x] Implement protected profile endpoint
+- [x] Handle missing and invalid access tokens
+- [x] Handle expired access tokens
+- [x] Implement protected profile updates
+- [x] Verify account isolation
+- [x] Add user role database field
+- [x] Implement administrator authorization
+- [x] Verify administrator privilege removal
 - [x] Authentication and authorization status-code audit
-- [ ] Project database model
-- [ ] Project CRUD endpoints
-- [ ] Resource ownership enforcement
-- [ ] Automated tests
-- [ ] Deployment preparation
-- [ ] Final project submission
+- [x] Authentication security challenge and credential rejection verification
+- [ ] Complete Unit 2 review
 
-## Future Security Enhancements
+### Upcoming Development
 
-The following improvements are outside the current
-implementation scope:
+- [ ] Define Project model
+- [ ] Implement User-to-Project ownership relationship
+- [ ] Generate and apply project database migrations
+- [ ] Implement project creation
+- [ ] Implement project listing
+- [ ] Implement individual project retrieval
+- [ ] Implement project updates
+- [ ] Implement project deletion
+- [ ] Enforce project ownership
+- [ ] Validate project input
+- [ ] Implement automated tests
+- [ ] Verify authentication and CRUD integration
+- [ ] Complete API documentation
+- [ ] Prepare application for deployment
+- [ ] Complete final project submission
 
-- Email change confirmation and reauthentication
-- Token revocation
-- Authentication rate limiting
-- Security event auditing
-- Formal administrator management workflow
-- Production HTTPS and server configuration
+## Version Control
+
+The project uses Git and GitHub for version control.
+
+Development is organized into branches representing
+major implementation stages.
+
+| Branch | Purpose |
+| --- | --- |
+| main | Reviewed project milestones |
+| unit-1-setup | Initial application foundation |
+| unit-2-auth | Authentication and authorization development |
+
+Completed unit branches are merged into main following
+successful review and verification.
+
+Repository:
+
+https://github.com/jonrlstockwell/zugix-project-api
 
 ## Author
 
 Jonathan Stockwell
 
-Zugix | BE106 Backend Development Capstone
+Zugix
+
+BE106 - Backend Development Capstone
+
+AAS in AI Software Engineering
