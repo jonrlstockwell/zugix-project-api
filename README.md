@@ -187,6 +187,7 @@ configuration template containing placeholder values.
 | --- | --- | --- |
 | DATABASE_URL | Database connection URI | sqlite:///dev.db |
 | JWT_SECRET | Secret used to sign and verify JWT access tokens | your-jwt-secret-here |
+| JWT_LIFETIME_MINUTES | Configurable access token lifetime in minutes | 30 |
 
 Development mode falls back to a local SQLite database
 when DATABASE_URL is not supplied.
@@ -204,7 +205,7 @@ guarantee database isolation.
 | Setting | Value |
 | --- | --- |
 | JWT algorithm | HS256 |
-| Access token lifetime | 30 minutes |
+| Access token lifetime | 30 minutes by default; environment-configurable |
 | Token subject | Authenticated user ID |
 | Role claim | User's role at token issuance |
 
@@ -975,6 +976,65 @@ Rate limiting, authentication timing analysis, and
 additional production security controls remain
 future enhancements.
 
+### Unit 2 Review and Final Security Verification
+
+The Unit 2 users and authentication assessment was
+successfully completed on January 1, 2027.
+
+All ten assessment questions received credit, and the
+final feedback identified no remaining recurring
+weaknesses.
+
+Following the review, JWT expiration configuration
+was enhanced to support environment-based overrides.
+
+#### JWT Configuration Verification
+
+| Verification | Expected | Actual | Result |
+| --- | --- | --- | --- |
+| Default token lifetime | 30 minutes | 30 minutes | Passed |
+| Environment override | 5 minutes | 5 minutes | Passed |
+| Restored default | 30 minutes | 30 minutes | Passed |
+
+JWT_LIFETIME_MINUTES is read from the environment and
+defaults to 30 minutes when no override is supplied.
+
+Non-positive configuration values are rejected.
+
+#### Stored Hash Reuse Verification
+
+A stored password hash belonging to a disposable
+development test account was retrieved internally
+using a read-only database connection.
+
+The complete hash was not displayed or committed.
+
+| Verification | Actual Result |
+| --- | --- |
+| Stored hash retrieved | True |
+| Stored hash length | 162 characters |
+| Stored hash accepted by Werkzeug as password | False |
+| API login using stored hash | 400 Bad Request |
+| API error code | invalid_password |
+| JWT issued using stored hash | False |
+| Normal login | Successful |
+| Protected profile response | 200 OK |
+| Password hash exposed | False |
+| Plaintext password exposed | False |
+| Public health endpoint | 200 OK |
+
+The API rejected the stored hash because its length
+exceeded the current password input limit.
+
+Independent Werkzeug verification also confirmed that
+the stored hash could not be used as the original
+password.
+
+The successful profile response contained only
+created_at, email, and id.
+
+All final authentication verification tests passed.
+
 ### Password Hash Demonstration
 
 A reusable password verification demonstration script
@@ -1111,7 +1171,10 @@ excluded from Git.
 - [x] Verify administrator privilege removal
 - [x] Authentication and authorization status-code audit
 - [x] Authentication security challenge and credential rejection verification
-- [ ] Complete Unit 2 review
+- [x] Configure JWT lifetime through environment variables
+- [x] Verify stored-hash credential rejection
+- [x] Verify profile responses exclude password data
+- [x] Complete Unit 2 review
 
 ### Upcoming Development
 
