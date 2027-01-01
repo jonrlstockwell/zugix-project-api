@@ -23,7 +23,9 @@ def create_app(config_name="development"):
     migrate.init_app(app, db)
 
     from zugix_api.main import main_bp
+    from zugix_api.auth import auth_bp
 
     app.register_blueprint(main_bp)
+    app.register_blueprint(auth_bp)
 
     return app
