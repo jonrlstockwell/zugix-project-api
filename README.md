@@ -18,12 +18,6 @@ are planned for upcoming development stages.
 
 ## Setup
 
-Apply the existing database migrations:
-
-```powershell
-python -m flask --app zugix_api db upgrade
-```
-
 ### Prerequisites
 
 - Python 3.13
@@ -57,8 +51,20 @@ Create a local environment file from the provided template:
 Copy-Item .env.example .env
 ```
 
-Replace the JWT secret placeholder in `.env` with a
-securely generated secret before running the application.
+Generate a unique JWT secret:
+
+```powershell
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Replace the JWT secret placeholder in `.env` with the
+generated value before running the application.
+
+Apply the existing database migrations:
+
+```powershell
+python -m flask --app zugix_api db upgrade
+```
 
 Start the Flask development server:
 
@@ -70,7 +76,22 @@ The API will be available locally at:
 
 http://127.0.0.1:5000
 
-The currently implemented health endpoint is `GET /health`.
+### Verify the Health Endpoint
+
+Open a second PowerShell window and run:
+
+```powershell
+curl.exe -i http://127.0.0.1:5000/health
+```
+
+The expected HTTP status is `200 OK` with the following
+JSON response:
+
+```json
+{
+    "status": "ok"
+}
+```
 
 Stop the development server using Ctrl+C.
 
@@ -80,8 +101,8 @@ Local environment settings are stored in `.env`.
 This file is excluded from Git because it contains
 sensitive configuration values.
 
-The tracked `.env.example` file provides a safe template
-containing placeholder values.
+The tracked `.env.example` file provides a safe
+template containing placeholder values.
 
 | Variable | Description | Example |
 | --- | --- | --- |
@@ -94,14 +115,8 @@ back to a local SQLite database.
 Testing and production environments require an
 explicit DATABASE_URL.
 
-Generate a unique JWT secret for each environment:
-
-```powershell
-python -c "import secrets; print(secrets.token_hex(32))"
-```
-
-Replace the placeholder JWT_SECRET in `.env` with the
-generated value.
+Use a unique, securely generated JWT secret for each
+environment.
 
 Never commit `.env`, real credentials, or private JWT
 secrets to version control.
@@ -113,8 +128,11 @@ database schema changes over time.
 
 ### Initialize Migrations
 
-Initialize the migration directory once when the project's
-database models are ready:
+Migration infrastructure has already been initialized
+for this project.
+
+The following command is documented for reference and
+should not be run again on an existing clone:
 
 ```powershell
 python -m flask --app zugix_api db init
@@ -133,21 +151,51 @@ Review the generated migration files before applying them.
 
 ### Apply Migrations
 
-Update the configured development database:
+Update the configured database:
 
 ```powershell
 python -m flask --app zugix_api db upgrade
 ```
 
-Once migrations exist in the repository, developers cloning
-the project should apply those existing migrations rather
-than initializing a new migration directory.
+Developers cloning the project should apply the existing
+migrations rather than initialize a new migration directory.
+
+### Verify Migration Status
+
+Check the currently applied migration:
+
+```powershell
+python -m flask --app zugix_api db current
+```
+
+Migration files are tracked in Git. Local database files
+are excluded from version control.
 
 ### Current Migration Status
 
 Flask-Migrate is configured, and the initial migration
-creates the users table with a primary key, unique email,
-password hash, and creation timestamp.
+creates the users table.
 
 The initial migration has been successfully applied and
-verified against the local SQLite database.
+verified against the local SQLite development database
+located at `instance/dev.db`.
+
+## Database Models
+
+### User
+
+The User model provides the database foundation for
+email-based authentication.
+
+| Field | Type | Constraints |
+| --- | --- | --- |
+| id | Integer | Primary key |
+| email | String(254) | Unique, not nullable |
+| password_hash | String(255) | Not nullable |
+| created_at | DateTime | Not nullable, automatic creation timestamp |
+
+Passwords will be stored as secure hashes rather than
+plaintext.
+
+User registration, login, and JWT-based authentication
+will be implemented in upcoming development stages.
