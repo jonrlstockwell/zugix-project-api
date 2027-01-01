@@ -20,20 +20,21 @@ Implemented features:
 - Health check endpoint
 - User database model
 - User registration
-- Registration and login input validation
+- Input validation
 - Secure password hashing
 - Duplicate email prevention
 - User login
 - Signed JWT access token issuance
-- JWT expiration configuration
 - JWT signature and expiration verification
 - Reusable authentication decorator
-- Protected user profile endpoint
-- Consistent authentication error responses
+- Distinct authentication error responses
+- Protected user profile retrieval
+- Protected user profile updates
+- Editable field allowlisting
+- User account isolation
 
-Project models, resource ownership enforcement, and
-project CRUD operations are planned for upcoming
-development stages.
+Project models, project ownership enforcement, and project
+CRUD operations are planned for upcoming development stages.
 
 ## Technology Stack
 
@@ -77,7 +78,8 @@ Install the pinned dependencies:
 python -m pip install -r requirements.txt
 ```
 
-Create a local environment configuration file:
+If a local `.env` file does not already exist, create it
+from the provided template:
 
 ```powershell
 Copy-Item .env.example .env
@@ -110,6 +112,12 @@ http://127.0.0.1:5000
 
 Stop the development server using Ctrl+C.
 
+### View Registered Routes
+
+```powershell
+python -m flask --app zugix_api routes
+```
+
 ## Environment Variables
 
 Local environment settings are stored in `.env`.
@@ -125,15 +133,15 @@ configuration template.
 | DATABASE_URL | Database connection URI | sqlite:///dev.db |
 | JWT_SECRET | Secret key used to sign and verify JWT access tokens | your-jwt-secret-here |
 
-If DATABASE_URL is not supplied, development mode
-falls back to a local SQLite database.
+If DATABASE_URL is not supplied, development mode falls
+back to a local SQLite database.
 
-Testing and production configurations require an
-explicit database URL. Testing should use a separate
-database from development and production.
+Testing and production configurations require an explicit
+database URL. Testing should use a separate database from
+development and production.
 
-JWT secrets must be unique to each environment and
-must not be committed to version control.
+JWT secrets must be unique to each environment and must
+not be committed to version control.
 
 ### Authentication Configuration
 
@@ -151,8 +159,8 @@ database schema changes.
 
 The migration directory has already been initialized.
 
-Developers cloning the repository should apply the
-existing migrations rather than run `db init` again.
+Developers cloning the repository should apply existing
+migrations rather than run `db init` again.
 
 ### Generate a Migration
 
@@ -162,7 +170,7 @@ When database models are created or modified:
 python -m flask --app zugix_api db migrate -m "Describe database changes"
 ```
 
-Review the generated migration before applying it.
+Review generated migrations before applying them.
 
 ### Apply Migrations
 
@@ -184,8 +192,8 @@ Initial revision: `3593eebdefea`
 
 Development database: `instance/dev.db`
 
-The initial migration has been successfully applied
-and verified against the local SQLite database.
+The initial migration has been successfully applied and
+verified against the local SQLite database.
 
 ## Database Models
 
@@ -214,6 +222,7 @@ Password hashes are never included in API responses.
 | POST | /auth/register | Register a new user | Public | 201 | 400 |
 | POST | /auth/login | Authenticate a user and issue a JWT | Public | 200 | 400, 401, 500 |
 | GET | /auth/profile | Retrieve the current user's profile | Authenticated | 200 | 401, 500 |
+| PATCH | /auth/profile | Update the current user's profile | Authenticated | 200 | 400, 401, 500 |
 
 ## Health Check
 
@@ -263,8 +272,6 @@ Request body:
 
 Success response: `201 Created`
 
-Example response:
-
 ```json
 {
   "id": 1,
@@ -309,8 +316,8 @@ Success response: `200 OK`
 }
 ```
 
-The response includes a `Cache-Control: no-store`
-header to discourage caching of access tokens.
+The response includes a `Cache-Control: no-store` header
+to discourage caching of access tokens.
 
 ### JWT Claims
 
@@ -355,15 +362,15 @@ Example error response:
 The `require_auth` decorator is defined in
 `zugix_api/auth.py`.
 
-Protected routes require an Authorization header
-containing a valid Bearer access token.
+Protected routes require an Authorization header containing
+a valid Bearer access token.
 
 ```http
 Authorization: Bearer [SIGNED_JWT]
 ```
 
-The decorator performs the following checks before
-allowing the protected route to execute:
+The decorator performs the following checks before allowing
+the protected route to execute:
 
 1. Reads the Authorization header.
 2. Validates the Bearer authentication scheme.
@@ -371,81 +378,28 @@ allowing the protected route to execute:
    secret and algorithm.
 4. Requires the sub and exp claims.
 5. Verifies the token has not expired.
-6. Validates and converts the subject to an integer
-   user ID.
-7. Stores the authenticated user ID in
-   `g.current_user_id`.
+6. Validates and converts the subject to an integer user ID.
+7. Stores the authenticated user ID in `g.current_user_id`.
 
-Missing, malformed, expired, or invalid tokens
-receive a 401 Unauthorized response.
+Missing, malformed, expired, or invalid tokens receive
+a 401 Unauthorized response.
 
 The protected route is not executed when token
 authentication fails.
 
-The decorator uses Flask's request-local context
-to make the authenticated identity available to
-the protected view.
+Flask's request-local context makes the authenticated
+identity available to protected views.
 
-Resource ownership authorization will be implemented
+Project ownership authorization will be implemented
 separately when the project endpoints are created.
-
-## User Profile
-
-### GET /auth/profile
-
-Returns the currently authenticated user's profile.
-
-Authentication is required.
-
-The endpoint uses the verified JWT subject to retrieve
-the User record from the database.
-
-If the identified user does not exist, the API returns
-401 Unauthorized.
-
-### Example Request
-
-Obtain an access token from `POST /auth/login` and
-store it in a local PowerShell variable named `$token`.
-
-```powershell
-curl.exe -i http://127.0.0.1:5000/auth/profile -H "Authorization: Bearer $token"
-```
-
-Success response: `200 OK`
-
-```json
-{
-  "id": 1,
-  "email": "developer@example.com",
-  "created_at": "2027-01-01T18:56:49"
-}
-```
-
-The endpoint returns only the user's ID, email
-address, and creation timestamp.
-
-Passwords and password hashes are never returned.
-
-The response includes a `Cache-Control: no-store`
-header.
-
-### Profile Errors
-
-| Error Code | HTTP Status | Description |
-| --- | --- | --- |
-| unauthorized | 401 | Missing or incorrect authorization header, or user does not exist |
-| invalid_token | 401 | Invalid JWT signature, format, or claims |
-| token_expired | 401 | Access token has expired and the user must log in again |
-| configuration_error | 500 | Authentication configuration is unavailable |
 
 ## Token Expiry and Rejection
 
 Access tokens expire 30 minutes after issuance.
 
-The authentication decorator distinguishes expired
-tokens from other invalid tokens while maintaining
-a consistent JSON error structure.
+The authentication decorator distinguishes expired tokens
+from other invalid tokens while maintaining a consistent
+JSON error structure.
 
 ### Expired Token Response
 
@@ -474,16 +428,16 @@ HTTP status: `401 Unauthorized`
 ```
 
 The decorator catches ExpiredSignatureError before
-InvalidTokenError so expired tokens receive a
-specific authentication error.
+InvalidTokenError so expired tokens receive a specific
+authentication error.
 
 ### Stateless Authentication
 
-Token expiration limits the amount of time that a
-captured or stolen access token can be reused.
+Token expiration limits the amount of time that a captured
+or stolen access token can be reused.
 
-The API does not currently maintain a token
-revocation list or server-side session state.
+The API does not currently maintain a token revocation list
+or server-side session state.
 
 Removing a token from a client does not immediately
 invalidate other copies of that token.
@@ -491,25 +445,142 @@ invalidate other copies of that token.
 Immediate token revocation would require additional
 server-side mechanisms or signing key rotation.
 
-### Expiration Verification
+## User Profile
 
-Token expiration was manually tested by temporarily
-reducing the token lifetime to one minute.
+### GET /auth/profile
 
-The same token successfully accessed the protected
-profile endpoint before expiration and was rejected
-after waiting 75 seconds.
+Returns the currently authenticated user's profile.
 
-The standard 30-minute configuration was restored
-following the experiment.
+The endpoint uses the verified JWT subject to retrieve
+the User record from the database.
 
-| Test | Expected Result | Observed Result |
+If the identified user does not exist, the API returns
+401 Unauthorized.
+
+Obtain an access token from `POST /auth/login` and
+store it in a local PowerShell variable named `$token`.
+
+Example request:
+
+```powershell
+curl.exe -i http://127.0.0.1:5000/auth/profile -H "Authorization: Bearer $token"
+```
+
+Success response: `200 OK`
+
+```json
+{
+  "id": 1,
+  "email": "developer@example.com",
+  "created_at": "2027-01-01T18:56:49"
+}
+```
+
+The endpoint returns only the user's ID, email address,
+and creation timestamp.
+
+Passwords and password hashes are never returned.
+
+The response includes a `Cache-Control: no-store` header.
+
+### PATCH /auth/profile
+
+Updates the currently authenticated user's profile.
+
+Only the email field is permitted to be updated.
+
+Request body:
+
+```json
+{
+  "email": "developer.updated@example.com"
+}
+```
+
+Example PowerShell request:
+
+```powershell
+@{email="developer.updated@example.com"} |
+    ConvertTo-Json -Compress |
+    curl.exe -i -X PATCH http://127.0.0.1:5000/auth/profile -H "Authorization: Bearer $token" -H "Content-Type: application/json" --data-binary "@-"
+```
+
+Success response: `200 OK`
+
+```json
+{
+  "id": 1,
+  "email": "developer.updated@example.com",
+  "created_at": "2027-01-01T18:56:49"
+}
+```
+
+### Profile Update Validation
+
+- The caller must be authenticated.
+- The request body must be a JSON object.
+- Only the email field is allowed.
+- Unknown and protected fields are rejected.
+- Emails are normalized by removing surrounding
+  whitespace and converting to lowercase.
+- Email addresses must match the registration format.
+- Email addresses cannot exceed 254 characters.
+- Duplicate email addresses are rejected.
+- An unchanged normalized email returns a successful
+  response without modifying the record.
+- Database changes are committed after validation.
+- Integrity errors trigger a database rollback.
+
+### Profile Field Permissions
+
+| Field | Readable | Editable |
 | --- | --- | --- |
-| Fresh token | 200 OK | 200 OK |
-| Tampered token | 401 invalid_token | 401 invalid_token |
-| Expired token | 401 token_expired | 401 token_expired |
-| Missing token | 401 unauthorized | 401 unauthorized |
-| Public health endpoint | 200 OK | 200 OK |
+| id | Yes | No |
+| email | Yes | Yes |
+| created_at | Yes | No |
+| password_hash | No | No |
+
+Other fields, including role, cannot be modified
+through the profile endpoint.
+
+### Profile Ownership
+
+The server determines which user record is retrieved or
+updated using `g.current_user_id`, derived from the verified
+JWT subject.
+
+The client cannot select another user by providing a user
+ID in the URL, query parameters, or JSON request body.
+
+Query parameters cannot override the authenticated identity,
+and additional JSON fields are rejected during updates.
+
+Both profile endpoints return only safe user fields and
+include a `Cache-Control: no-store` response header.
+
+### Profile Errors
+
+| Error Code | HTTP Status | Description |
+| --- | --- | --- |
+| invalid_json | 400 | Request body is not a JSON object |
+| invalid_fields | 400 | Request contains disallowed fields |
+| invalid_email | 400 | Email is missing or invalid |
+| duplicate_email | 400 | Email is already registered |
+| unauthorized | 401 | Missing or incorrect authorization header, or user does not exist |
+| invalid_token | 401 | Invalid JWT signature, format, or claims |
+| token_expired | 401 | Access token has expired |
+| configuration_error | 500 | Authentication configuration is unavailable |
+
+Example validation error:
+
+```json
+{
+  "error": {
+    "code": "invalid_fields",
+    "message": "Only the email field can be updated."
+  }
+}
+```
 
 ## Planned API Endpoints
 
@@ -521,11 +592,14 @@ following the experiment.
 | PATCH | /projects/{id} | Update an owned project | Owner only | 200 | 400, 401, 404 |
 | DELETE | /projects/{id} | Delete an owned project | Owner only | 204 | 401, 404 |
 
-Project records will belong to a single authenticated
-user. Users will only be permitted to access and modify
-their own projects.
+Project records will belong to a single authenticated user.
+
+Users will only be permitted to access and modify their
+own projects.
 
 ## Manual Verification
+
+### Authentication
 
 The following behaviors have been manually verified:
 
@@ -539,36 +613,70 @@ The following behaviors have been manually verified:
 - Successful login returns 200 OK and a JWT.
 - Incorrect passwords return 401 Unauthorized.
 - Unknown email addresses return 401 Unauthorized.
-- JWT signatures and expiration claims are verified
-  during token decoding.
+- JWT signatures and expiration claims are verified.
 - Missing authorization headers return 401.
 - Tampered JWT signatures return 401.
 - Incorrect authorization schemes return 401.
-- Valid JWTs allow access to the protected profile.
-- Profile responses exclude sensitive password data.
-- Public endpoints remain accessible without a token.
+- Valid JWTs allow access to protected profiles.
 
-### Protected Route Verification
+### Token Expiration
 
-| Test | Expected Status | Observed Status |
+Token expiration was manually tested by temporarily reducing
+the token lifetime to one minute.
+
+The same token successfully accessed the protected profile
+endpoint before expiration and was rejected after waiting
+75 seconds.
+
+The standard 30-minute configuration was restored following
+the experiment.
+
+| Test | Expected Result | Observed Result |
 | --- | --- | --- |
-| Profile without token | 401 | 401 |
-| Profile with tampered token | 401 | 401 |
-| Profile with valid token | 200 | 200 |
-| Profile with incorrect authorization scheme | 401 | 401 |
-| Public health endpoint | 200 | 200 |
+| Fresh token | 200 OK | 200 OK |
+| Tampered token | 401 invalid_token | 401 invalid_token |
+| Expired token | 401 token_expired | 401 token_expired |
+| Missing token | 401 unauthorized | 401 unauthorized |
+| Public health endpoint | 200 OK | 200 OK |
+
+### Profile Updates and Account Isolation
+
+Profile ownership was tested with two independently
+registered users and separate JWT access tokens.
+
+Both users were able to read and update their own profiles.
+
+Attempts to redirect a request to another user's record
+were unsuccessful.
+
+| Test | Observed Result |
+| --- | --- |
+| Register two independent users | 201 Created |
+| Login with both accounts | Tokens issued |
+| Read user A profile | 200 OK, user A |
+| Read user B profile | 200 OK, user B |
+| Update user A email | 200 OK |
+| Update user B email | 200 OK |
+| Email normalization | Verified |
+| Select user B through query parameter using token A | Returned user A |
+| Attempt cross-account update using token A | 400 invalid_fields |
+| Attempt duplicate email | 400 duplicate_email |
+| Attempt role modification | 400 invalid_fields |
+| Update using invalid email | 400 invalid_email |
+| Update without authentication | 401 unauthorized |
+| Final independent profile reads | Both profiles unchanged by unauthorized attempts |
 
 ### Password Hash Demonstration
 
-A local demonstration script is included to verify
-password hashes for an existing development user.
+A local demonstration script is included to verify password
+hashes for an existing development user.
 
 ```powershell
 python -m scripts.check_password_hash_demo
 ```
 
-The script prompts for an email address and passwords
-without placing passwords in source code.
+The script prompts for an email address and passwords without
+placing passwords in source code.
 
 ## Project Structure
 
@@ -615,12 +723,26 @@ cache files, and database files are excluded from Git.
 - [x] Protected user profile endpoint
 - [x] Expired token rejection
 - [x] Distinct authentication failure responses
+- [x] Protected profile update endpoint
+- [x] Profile field allowlisting
+- [x] Two-account isolation verification
 - [ ] Project database model
 - [ ] Project CRUD endpoints
 - [ ] Resource ownership enforcement
 - [ ] Automated tests
 - [ ] Deployment preparation
 - [ ] Final project submission
+
+## Future Security Enhancements
+
+The following improvements are outside the current
+implementation scope:
+
+- Email change confirmation and reauthentication
+- Token revocation
+- Authentication rate limiting
+- Security event auditing
+- Production HTTPS and server configuration
 
 ## Author
 
