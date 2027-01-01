@@ -9,22 +9,26 @@ portfolio project for Zugix.
 
 ## Project Status
 
-The following components are implemented:
+Currently in development.
+
+Implemented features:
 
 - Flask application factory
-- Development, testing, and production configuration classes
 - Environment-based configuration
 - SQLAlchemy database integration
 - Flask-Migrate database migrations
-- Health-check endpoint
+- Health check endpoint
 - User database model
-- User registration endpoint
-- Email and password validation
-- Password hashing
+- User registration
+- Registration and login input validation
+- Secure password hashing
 - Duplicate email prevention
-- Consistent registration error responses
+- User login
+- Signed JWT access token issuance
+- JWT expiration configuration
+- Consistent authentication error responses
 
-User login, JWT authorization, protected profile access,
+Protected endpoints, resource ownership enforcement,
 and project CRUD operations are planned for upcoming
 development stages.
 
@@ -38,7 +42,7 @@ development stages.
 - SQLite
 - python-dotenv
 - Werkzeug
-- PyJWT (installed for upcoming token authentication)
+- PyJWT
 - Git and GitHub
 
 ## Setup
@@ -50,7 +54,7 @@ development stages.
 
 ### Local Installation (Windows PowerShell)
 
-Clone the repository and navigate to the project folder:
+Clone the repository:
 
 ```powershell
 git clone https://github.com/jonrlstockwell/zugix-project-api.git
@@ -64,26 +68,26 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-Install the pinned project dependencies:
+Install the pinned dependencies:
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
-Create a local environment file from the provided template:
+Create a local environment configuration file:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Generate a unique JWT secret:
+Generate a unique JWT signing secret:
 
 ```powershell
 python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
-Replace the JWT secret placeholder in `.env` with the
-generated value before running the application.
+Replace the JWT_SECRET placeholder in `.env` with
+the generated value.
 
 Apply the existing database migrations:
 
@@ -101,171 +105,129 @@ The API will be available locally at:
 
 http://127.0.0.1:5000
 
-### Verify the Health Endpoint
-
-Open a second PowerShell window and run:
-
-```powershell
-curl.exe -i http://127.0.0.1:5000/health
-```
-
-The expected HTTP status is `200 OK` with the following
-JSON response:
-
-```json
-{
-    "status": "ok"
-}
-```
-
 Stop the development server using Ctrl+C.
 
 ## Environment Variables
 
 Local environment settings are stored in `.env`.
+
 This file is excluded from Git because it contains
 sensitive configuration values.
 
 The tracked `.env.example` file provides a safe
-template containing placeholder values.
+configuration template.
 
 | Variable | Description | Example |
 | --- | --- | --- |
 | DATABASE_URL | Database connection URI | sqlite:///dev.db |
-| JWT_SECRET | Secret key intended for signing and verifying JWT access tokens | your-jwt-secret-here |
+| JWT_SECRET | Secret key used to sign JWT access tokens | your-jwt-secret-here |
 
-If DATABASE_URL is not supplied, development mode falls
-back to a local SQLite database.
+If DATABASE_URL is not supplied, development mode
+falls back to a local SQLite database.
 
-Testing and production environments require an
-explicit DATABASE_URL.
+Testing and production configurations require an
+explicit database URL. Testing should use a separate
+database from development and production.
 
-Use a unique, securely generated JWT secret for each
-environment.
+JWT secrets must be unique to each environment and
+must not be committed to version control.
 
-Never commit `.env`, real credentials, or private JWT
-secrets to version control.
+### Authentication Configuration
+
+| Setting | Value |
+| --- | --- |
+| JWT_ALGORITHM | HS256 |
+| JWT_LIFETIME_MINUTES | 30 |
+
+These settings are defined in `zugix_api/config.py`.
 
 ## Database Migrations
 
 This project uses Flask-Migrate and Alembic to manage
-database schema changes over time.
+database schema changes.
 
-### Initialize Migrations
+The migration directory has already been initialized.
 
-Migration infrastructure has already been initialized
-for this project.
-
-The following command is documented for reference and
-should not be run again on an existing clone:
-
-```powershell
-python -m flask --app zugix_api db init
-```
+Developers cloning the repository should apply the
+existing migrations rather than run `db init` again.
 
 ### Generate a Migration
 
-When database models are created or modified, generate
-a migration describing the schema changes:
+When database models are created or modified:
 
 ```powershell
 python -m flask --app zugix_api db migrate -m "Describe database changes"
 ```
 
-Review the generated migration files before applying them.
+Review the generated migration before applying it.
 
 ### Apply Migrations
-
-Update the configured database:
 
 ```powershell
 python -m flask --app zugix_api db upgrade
 ```
 
-Developers cloning the project should apply the existing
-migrations rather than initialize a new migration directory.
-
-### Verify Migration Status
-
-Check the currently applied migration:
+### Check Current Migration
 
 ```powershell
 python -m flask --app zugix_api db current
 ```
 
-Migration files are tracked in Git. Local database files
-are excluded from version control.
-
 ### Current Migration Status
 
-Flask-Migrate is configured, and the initial migration
-creates the users table.
+The initial migration creates the users table.
 
-Initial migration revision: `3593eebdefea`
+Initial revision: `3593eebdefea`
 
-The initial migration has been successfully applied and
-verified against the local SQLite development database
-located at `instance/dev.db`.
+Development database: `instance/dev.db`
+
+The initial migration has been successfully applied
+and verified against the local SQLite database.
 
 ## Database Models
 
 ### User
 
-The User model provides the database foundation for
-email-based authentication.
+The User model represents a registered developer.
+
+Table name: `users`
 
 | Field | Type | Constraints |
 | --- | --- | --- |
 | id | Integer | Primary key |
-| email | String(254) | Unique, not nullable |
-| password_hash | String(255) | Not nullable |
-| created_at | DateTime | Not nullable, automatic creation timestamp |
+| email | String(254) | Required, unique |
+| password_hash | String(255) | Required |
+| created_at | DateTime | Required, database-generated timestamp |
 
 Passwords are stored as hashes rather than plaintext.
 
-User registration is implemented with email validation,
-password hashing, and duplicate email prevention.
+Password hashes are never included in API responses.
 
-User login and JWT-based authentication will be
-implemented in upcoming development stages.
+## Implemented API Endpoints
 
-## API Endpoints
-
-### Implemented Endpoints
-
-| Method | Endpoint | Purpose | Access | Success |
-| --- | --- | --- | --- | --- |
-| GET | /health | Verify API availability | Public | 200 OK |
-| POST | /auth/register | Register a new user | Public | 201 Created |
-
-### Planned Endpoints
-
-| Method | Endpoint | Purpose | Access | Success |
-| --- | --- | --- | --- | --- |
-| POST | /auth/login | Authenticate a user | Public | 200 OK |
-| GET | /auth/profile | Retrieve the current user's profile | Authenticated | 200 OK |
-| POST | /projects | Create a project | Authenticated | 201 Created |
-| GET | /projects | List the user's projects | Authenticated | 200 OK |
-| GET | /projects/{id} | Retrieve a project | Owner only | 200 OK |
-| PATCH | /projects/{id} | Update a project | Owner only | 200 OK |
-| DELETE | /projects/{id} | Delete a project | Owner only | 204 No Content |
-
-Planned endpoints are not yet implemented.
+| Method | Path | Purpose | Access | Success | Errors |
+| --- | --- | --- | --- | --- | --- |
+| GET | /health | Check API availability | Public | 200 | |
+| POST | /auth/register | Register a new user | Public | 201 | 400 |
+| POST | /auth/login | Authenticate a user and issue a JWT | Public | 200 | 400, 401, 500 |
 
 ## Health Check
 
 ### GET /health
 
-Verifies that the API is running and can respond to
-HTTP requests.
+Checks whether the API is running.
 
-Success status: `200 OK`
+Example request:
 
-Response:
+```powershell
+curl.exe -i http://127.0.0.1:5000/health
+```
+
+Success response: `200 OK`
 
 ```json
 {
-    "status": "ok"
+  "status": "ok"
 }
 ```
 
@@ -275,96 +237,160 @@ Response:
 
 Creates a new user account.
 
-Authentication is not required.
-
-### Request Body
+Request body:
 
 ```json
 {
-    "email": "developer@example.com",
-    "password": "ExamplePassword123!"
+  "email": "dev1@example.com",
+  "password": "ExamplePassword123!"
 }
 ```
 
-### Validation Rules
+### Registration Validation
 
-- The request body must be a valid JSON object.
-- Email is required and must be a string.
-- Email must match a basic email address format.
-- Email must not exceed 254 characters.
-- Email is normalized by removing surrounding whitespace
-  and converting it to lowercase.
-- Email must be unique.
-- Password is required and must be a string.
-- Password must contain between 8 and 128 characters.
-- Whitespace-only passwords are rejected.
-- Passwords are hashed before being stored.
+- The request body must be a JSON object.
+- Email addresses must have a valid basic format.
+- Email addresses are normalized to lowercase.
+- Email addresses cannot exceed 254 characters.
+- Passwords must contain between 8 and 128 characters.
+- Passwords cannot contain only whitespace.
+- Duplicate email addresses are rejected.
+- Passwords are hashed before database storage.
 
-### Successful Response
+Success response: `201 Created`
 
-Status: `201 Created`
-
-Example:
+Example response:
 
 ```json
 {
-    "id": 1,
-    "email": "developer@example.com",
-    "created_at": "2027-01-01T18:56:49"
+  "id": 1,
+  "email": "dev1@example.com",
+  "created_at": "2027-01-01T18:56:49"
 }
 ```
 
-Passwords and password hashes are never included in
-registration responses.
+### Registration Errors
 
-### Error Responses
+| Error Code | HTTP Status | Description |
+| --- | --- | --- |
+| invalid_json | 400 | Request body is not a JSON object |
+| invalid_email | 400 | Email is missing or invalid |
+| invalid_password | 400 | Password is missing or invalid |
+| duplicate_email | 400 | Email is already registered |
 
-Registration validation errors return
-`400 Bad Request`.
+## User Login
 
-| Error Code | Description |
+### POST /auth/login
+
+Authenticates a registered user by validating their
+email address and password.
+
+When authentication succeeds, the API generates a
+signed JSON Web Token (JWT).
+
+Request body:
+
+```json
+{
+  "email": "dev1@example.com",
+  "password": "ExamplePassword123!"
+}
+```
+
+Success response: `200 OK`
+
+```json
+{
+  "token": "[SIGNED_JWT]"
+}
+```
+
+The response includes a `Cache-Control: no-store`
+header to discourage caching of access tokens.
+
+### JWT Claims
+
+| Claim | Description |
 | --- | --- |
-| invalid_json | Missing, malformed, or non-object JSON |
-| invalid_email | Missing or invalid email address |
-| invalid_password | Missing or invalid password |
-| duplicate_email | Email address is already registered |
+| sub | Authenticated user's ID represented as a string |
+| role | User role, currently set to user |
+| exp | Token expiration timestamp |
 
-Registration errors use a consistent JSON format:
+Tokens are signed using HS256 and expire 30 minutes
+after issuance.
+
+The JWT signing secret is loaded from environment
+configuration.
+
+JWT request verification and protected routes will
+be implemented in a future development stage.
+
+### Login Errors
+
+| Error Code | HTTP Status | Description |
+| --- | --- | --- |
+| invalid_json | 400 | Request body is not a JSON object |
+| invalid_email | 400 | Email is missing or invalid |
+| invalid_password | 400 | Password is missing or invalid |
+| invalid_credentials | 401 | Email or password is incorrect |
+| configuration_error | 500 | Authentication configuration is unavailable |
+
+Unknown email addresses and incorrect passwords return
+the same generic authentication error.
+
+Example error response:
 
 ```json
 {
-    "error": {
-        "code": "invalid_email",
-        "message": "A valid email address is required."
-    }
+  "error": {
+    "code": "invalid_credentials",
+    "message": "Invalid email or password."
+  }
 }
 ```
 
-Duplicate email example:
+## Planned API Endpoints
 
-```json
-{
-    "error": {
-        "code": "duplicate_email",
-        "message": "That email address is already registered."
-    }
-}
-```
+| Method | Path | Purpose | Access | Success | Errors |
+| --- | --- | --- | --- | --- | --- |
+| GET | /auth/profile | Retrieve current user profile | Authenticated | 200 | 401 |
+| POST | /projects | Create a project | Authenticated | 201 | 400, 401 |
+| GET | /projects | List current user's projects | Authenticated | 200 | 401 |
+| GET | /projects/{id} | Retrieve an owned project | Owner only | 200 | 401, 404 |
+| PATCH | /projects/{id} | Update an owned project | Owner only | 200 | 400, 401, 404 |
+| DELETE | /projects/{id} | Delete an owned project | Owner only | 204 | 401, 404 |
 
-### Test Registration (Windows PowerShell)
+Project records will belong to a single authenticated
+user. Users will only be permitted to access and modify
+their own projects.
 
-With the development server running, open a second
-PowerShell window and run:
+## Manual Verification
+
+The following behaviors have been manually verified:
+
+- Health endpoint returns 200 OK.
+- User registration returns 201 Created.
+- Invalid registration data is rejected.
+- Duplicate email addresses are rejected.
+- Passwords are stored as hashes.
+- Correct passwords pass hash verification.
+- Incorrect passwords fail hash verification.
+- Successful login returns 200 OK and a JWT.
+- Incorrect passwords return 401 Unauthorized.
+- Unknown email addresses return 401 Unauthorized.
+- JWT signatures and expiration claims are verified.
+
+### Password Hash Demonstration
+
+A local demonstration script is included to verify
+password hashes for an existing development user.
 
 ```powershell
-@{email="developer@example.com"; password="ExamplePassword123!"} | ConvertTo-Json -Compress | curl.exe -i -X POST http://127.0.0.1:5000/auth/register -H "Content-Type: application/json" --data-binary "@-"
+python -m scripts.check_password_hash_demo
 ```
 
-Use disposable development credentials for testing.
-
-The first successful registration returns `201 Created`.
-Repeating the same registration returns `400 Bad Request`
-with the duplicate_email error code.
+The script prompts for an email address and passwords
+without placing passwords in source code.
 
 ## Project Structure
 
@@ -372,11 +398,12 @@ with the duplicate_email error code.
 zugix-project-api/
 ├── migrations/
 │   ├── versions/
-│   │   └── 3593eebdefea_create_users_table.py
 │   ├── alembic.ini
 │   ├── env.py
 │   ├── README
 │   └── script.py.mako
+├── scripts/
+│   └── check_password_hash_demo.py
 ├── zugix_api/
 │   ├── __init__.py
 │   ├── auth.py
@@ -390,49 +417,32 @@ zugix-project-api/
 └── requirements.txt
 ```
 
-## Development Workflow
-
-Development follows a feature-branch workflow:
-
-1. Create a branch from the stable main branch.
-2. Implement the required functionality.
-3. Run the development server.
-4. Verify endpoint behavior with real HTTP requests.
-5. Review changes and test results.
-6. Commit changes with a descriptive message.
-7. Push the feature branch to GitHub.
-8. Merge completed development units into main.
-
-Sensitive configuration, virtual environments,
-Python cache files, and local databases are excluded
-from version control.
+Local environment files, virtual environments, Python
+cache files, and database files are excluded from Git.
 
 ## Development Roadmap
 
-- [x] Project planning and API endpoint design
-- [x] Python virtual environment and dependencies
-- [x] Flask application factory
-- [x] Environment-based configuration
-- [x] Git and GitHub setup
-- [x] Health-check endpoint
-- [x] Database migration infrastructure
-- [x] User database model
-- [x] User registration endpoint
-- [x] Registration validation and password hashing
-- [ ] User login endpoint
-- [ ] JWT generation and verification
+- [x] Project planning and API contract
+- [x] Flask application foundation
+- [x] Environment configuration
+- [x] Git repository and version control
+- [x] Health check endpoint
+- [x] User model and database migration
+- [x] User registration
+- [x] Password hashing and verification
+- [x] User login
+- [x] JWT issuance
+- [ ] JWT request verification
 - [ ] Protected user profile endpoint
 - [ ] Project database model
 - [ ] Project CRUD endpoints
 - [ ] Resource ownership enforcement
-- [ ] Automated API testing
-- [ ] Docker containerization
-- [ ] Public deployment
-- [ ] Production security review
+- [ ] Automated tests
+- [ ] Deployment preparation
+- [ ] Final project submission
 
 ## Author
 
 Jonathan Stockwell
 
-Developed as part of the BE106 backend development
-capstone and the Zugix professional development portfolio.
+Zugix | BE106 Backend Development Capstone

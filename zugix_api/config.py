@@ -6,6 +6,7 @@ class Config:
     TESTING = False
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     JWT_ALGORITHM = "HS256"
+    JWT_LIFETIME_MINUTES = 30
 
     JWT_SECRET = os.getenv("JWT_SECRET")
 

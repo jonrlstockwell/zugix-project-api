@@ -1,8 +1,13 @@
 import re
+from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, jsonify, request
+import jwt
+from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy.exc import IntegrityError
-from werkzeug.security import generate_password_hash
+from werkzeug.security import (
+    check_password_hash,
+    generate_password_hash
+)
 
 from zugix_api.extensions import db
 from zugix_api.models import User
@@ -96,3 +101,87 @@ def register():
         "email": user.email,
         "created_at": user.created_at.isoformat()
     }), 201
+
+
+@auth_bp.route("/login", methods=["POST"])
+def login():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return error_response(
+            "invalid_json",
+            "Request body must be a JSON object."
+        )
+
+    email = data.get("email")
+    password = data.get("password")
+
+    if not isinstance(email, str):
+        return error_response(
+            "invalid_email",
+            "A valid email address is required."
+        )
+
+    email = email.strip().lower()
+
+    if len(email) > 254 or not EMAIL_PATTERN.fullmatch(email):
+        return error_response(
+            "invalid_email",
+            "A valid email address is required."
+        )
+
+    if (
+        not isinstance(password, str)
+        or not password
+        or len(password) > 128
+    ):
+        return error_response(
+            "invalid_password",
+            "A valid password is required."
+        )
+
+    user = find_user_by_email(email)
+
+    if user is None or not check_password_hash(
+        user.password_hash,
+        password
+    ):
+        return error_response(
+            "invalid_credentials",
+            "Invalid email or password.",
+            401
+        )
+
+    secret = current_app.config["JWT_SECRET"]
+
+    if (
+        not isinstance(secret, str)
+        or len(secret.encode("utf-8")) < 32
+        or secret == "your-jwt-secret-here"
+    ):
+        return error_response(
+            "configuration_error",
+            "Authentication is temporarily unavailable.",
+            500
+        )
+
+    expires_at = datetime.now(timezone.utc) + timedelta(
+        minutes=current_app.config["JWT_LIFETIME_MINUTES"]
+    )
+
+    payload = {
+        "sub": str(user.id),
+        "role": "user",
+        "exp": expires_at
+    }
+
+    token = jwt.encode(
+        payload,
+        secret,
+        algorithm=current_app.config["JWT_ALGORITHM"]
+    )
+
+    response = jsonify({"token": token})
+    response.headers["Cache-Control"] = "no-store"
+
+    return response, 200
