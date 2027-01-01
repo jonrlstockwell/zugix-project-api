@@ -17,6 +17,8 @@ def create_app(config_name="development"):
 
     app.config.from_object(config[config_name])
 
+    from zugix_api.models import User
+
     db.init_app(app)
     migrate.init_app(app, db)
 

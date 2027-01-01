@@ -9,14 +9,20 @@ portfolio project for Zugix.
 
 ## Project Status
 
-Currently in development.
-
 The Flask application factory, configuration classes,
-database extensions, and health endpoint are implemented.
-Authentication and project CRUD operations are planned
-for upcoming development stages.
+database extensions, health endpoint, User model, and
+initial database migration are implemented.
+
+Authentication endpoints and project CRUD operations
+are planned for upcoming development stages.
 
 ## Setup
+
+Apply the existing database migrations:
+
+```powershell
+python -m flask --app zugix_api db upgrade
+```
 
 ### Prerequisites
 
@@ -139,8 +145,9 @@ than initializing a new migration directory.
 
 ### Current Migration Status
 
-Flask-Migrate is configured, but database models and
-migration files have not been created yet.
+Flask-Migrate is configured, and the initial migration
+creates the users table with a primary key, unique email,
+password hash, and creation timestamp.
 
-The migration commands above document the intended workflow
-and should be used once the database models are implemented.
+The initial migration has been successfully applied and
+verified against the local SQLite database.
